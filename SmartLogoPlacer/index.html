@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Smart Logo Placer</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="top-accent"></div>
+
+    <div class="app-header">
+        <div class="brand">STUDIO<span>LOGO</span></div>
+        <div class="header-actions">
+            <!-- Import ZIP Icon (Arrow IN to box) -->
+            <button id="btnImportPresets" class="hdr-icon-btn" title="Import Presets (.zip)">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><polyline points="8 11 12 15 16 11"/><path d="M20 15v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-4"/></svg>
+            </button>
+            <!-- Export ZIP Icon (Arrow OUT of box) -->
+            <button id="btnExportPresets" class="hdr-icon-btn" title="Export Presets (.zip)">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><polyline points="8 7 12 3 16 7"/><path d="M20 15v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-4"/></svg>
+            </button>
+            <button id="btnAddLogo" class="icon-btn" title="Import PNG Logo">+ PNG</button>
+            <input type="file" id="fileInput" accept="image/png" style="display:none;">
+            <input type="file" id="importZipInput" accept=".zip" style="display:none;">
+        </div>
+    </div>
+
+    <div class="tab-bar" id="mainTabBar">
+        <button id="tabPresets" class="tab-btn active">Presets</button>
+        <button id="tabBatch" class="tab-btn">Batch Folder</button>
+    </div>
+
+    <div class="main-scroll">
+        <!-- VIEW 1: PRESETS LIBRARY -->
+        <div id="viewLibrary" class="view-section">
+            <div class="cat-bar" id="catBar">
+                <button class="cat-pill active" data-cat="All">All</button>
+                <button class="cat-pill" data-cat="Studio">Studio</button>
+                <button class="cat-pill" data-cat="Client">Client</button>
+                <button class="cat-pill" data-cat="Watermark">Watermark</button>
+            </div>
+            <div class="sub-info">Drag rows to reorder &middot; Click to Place</div>
+            <div class="card list-card">
+                <div id="logoList" class="layer-list"></div>
+            </div>
+        </div>
+
+        <!-- VIEW 2: BATCH AUTO-LOGO TAB (DRAG & DROP ONLY) -->
+        <div id="viewBatch" class="view-section hidden">
+            <div id="dropZone" class="drop-zone">
+                <div class="drop-icon">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                </div>
+                <div class="drop-title">Drag &amp; Drop Photos Here</div>
+                <div class="drop-sub">Silent Background Processing</div>
+            </div>
+
+            <div class="sub-info" style="margin-top:8px;">AutoBatch Folders</div>
+            <div class="card list-card">
+                <div id="batchList" class="layer-list"></div>
+            </div>
+        </div>
+
+        <!-- VIEW 3: SELECT LOGO PRESET FOR BATCH -->
+        <div id="viewBatchPickLogo" class="view-section hidden">
+            <div class="view-bar">
+                <span id="pickLogoTitle" class="view-title">Select Logo for Batch</span>
+                <button id="btnClosePick" class="close-btn" title="Close">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+            </div>
+            <div class="sub-info">Choose a saved logo preset to apply</div>
+            <div class="card list-card">
+                <div id="pickLogoList" class="layer-list"></div>
+            </div>
+            <div class="bottom-bar">
+                <button id="btnCancelPick" class="btn-flat">Back</button>
+            </div>
+        </div>
+
+        <!-- VIEW 4: CALIBRATE PRESET -->
+        <div id="viewConfig" class="view-section hidden">
+            <div class="view-bar">
+                <span id="configTitle" class="view-title">Calibrate Preset</span>
+                <button id="btnCloseConfig" class="close-btn" title="Close">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+            </div>
+
+            <div class="card">
+                <div class="cat-select-row">
+                    <span class="section-label">Category</span>
+                    <div class="cat-mini-pills">
+                        <button class="cfg-cat-btn active" data-cat="Studio">Studio</button>
+                        <button class="cfg-cat-btn" data-cat="Client">Client</button>
+                        <button class="cfg-cat-btn" data-cat="Watermark">Watermark</button>
+                    </div>
+                </div>
+
+                <div class="orient-toggle">
+                    <button id="btnModeSingle" class="orient-btn active">Single Logo</button>
+                    <button id="btnModeTiled" class="orient-btn">Watermark Pattern</button>
+                </div>
+
+                <div class="preview-toolbar">
+                    <div class="pt-group">
+                        <button id="btnOrientV" class="pt-icon-btn active" title="Vertical (4:6)">
+                            <svg width="9" height="13" viewBox="0 0 10 14" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="1" y="1" width="8" height="12" rx="1.2"/></svg>
+                            <span>4:6</span>
+                        </button>
+                        <button id="btnOrientH" class="pt-icon-btn" title="Horizontal (6:4)">
+                            <svg width="13" height="9" viewBox="0 0 14 10" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="1" y="1" width="12" height="8" rx="1.2"/></svg>
+                            <span>6:4</span>
+                        </button>
+                    </div>
+                    <div class="pt-group">
+                        <button id="btnBgDark" class="pt-swatch swatch-dark active" title="Dark Background"></button>
+                        <button id="btnBgLight" class="pt-swatch swatch-light" title="White Background"></button>
+                    </div>
+                </div>
+
+                <div class="preview-box-wrap">
+                    <canvas id="previewCanvas" class="canvas-preview" width="88" height="132"></canvas>
+                </div>
+
+                <!-- SINGLE MODE CONTROLS -->
+                <div id="singleControls">
+                    <div class="section-head-row">
+                        <span class="section-label">Anchor Position</span>
+                        <button id="btnDefaultVal" class="btn-mini-default" title="Set 400px / Margin 100px / 100%">Default (400/100)</button>
+                    </div>
+
+                    <div class="corner-mini-row">
+                        <button class="pos-btn" data-corner="TL">TL</button>
+                        <button class="pos-btn" data-corner="TR">TR</button>
+                    </div>
+                    <div class="corner-mini-row" style="margin-bottom:10px;">
+                        <button class="pos-btn" data-corner="BL">BL</button>
+                        <button class="pos-btn" data-corner="BR">BR</button>
+                    </div>
+
+                    <div class="slider-row">
+                        <div class="slider-head">
+                            <span>Logo Size</span>
+                            <span class="slider-val"><b id="valSize">400</b> px</span>
+                        </div>
+                        <input type="range" id="sliderSize" min="100" max="2000" step="10" value="400">
+                    </div>
+
+                    <div class="slider-row">
+                        <div class="slider-head">
+                            <span>Edge Margin</span>
+                            <span class="slider-val"><b id="valMargin">100</b> px</span>
+                        </div>
+                        <input type="range" id="sliderMargin" min="0" max="1000" step="10" value="100">
+                    </div>
+                </div>
+
+                <!-- TILED WATERMARK CONTROLS -->
+                <div id="tiledControls" class="hidden">
+                    <div class="slider-row">
+                        <div class="slider-head">
+                            <span>Logo Size</span>
+                            <span class="slider-val"><b id="valWmSize">500</b> px</span>
+                        </div>
+                        <input type="range" id="sliderWmSize" min="100" max="1500" step="10" value="500">
+                    </div>
+
+                    <div class="slider-row">
+                        <div class="slider-head">
+                            <span>Spacing</span>
+                            <span class="slider-val"><b id="valWmSpace">300</b> px</span>
+                        </div>
+                        <input type="range" id="sliderWmSpace" min="50" max="1500" step="10" value="300">
+                    </div>
+
+                    <div class="slider-row">
+                        <div class="slider-head">
+                            <span>Rotation</span>
+                            <span class="slider-val"><b id="valWmRot">-35</b>&deg;</span>
+                        </div>
+                        <input type="range" id="sliderWmRot" min="-90" max="90" step="5" value="-35">
+                    </div>
+                </div>
+
+                <!-- SHARED OPACITY SLIDER -->
+                <div class="slider-row">
+                    <div class="slider-head">
+                        <span>Opacity</span>
+                        <span class="slider-val"><b id="valOpacity">100</b>%</span>
+                    </div>
+                    <input type="range" id="sliderOpacity" min="5" max="100" step="5" value="100">
+                </div>
+
+                <button id="btnSavePreset" class="btn-pill-blue">Save Preset</button>
+            </div>
+
+            <div class="bottom-bar">
+                <button id="btnCancelConfig" class="btn-flat">Back</button>
+                <button id="btnDeleteLogo" class="btn-flat danger" style="margin-left:6px;">Delete</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- CONFIRM DELETE MODAL -->
+    <div id="confirmModal" class="confirm-overlay hidden">
+        <div class="confirm-box">
+            <div class="confirm-title">Are you sure?</div>
+            <div id="confirmMsg" class="confirm-msg">Do you want to delete this item?</div>
+            <div class="confirm-actions">
+                <button id="btnConfirmCancel" class="btn-flat">Cancel</button>
+                <button id="btnConfirmOk" class="btn-confirm-del">Delete</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="CSInterface.js"></script>
+    <script src="main.js"></script>
+</body>
+</html>
