@@ -23,10 +23,13 @@ jobs:
 
       - name: Save EXE directly into Repo
         run: |
-          mkdir -p download
-          cp Output/StudioLogoPlacer_Setup.exe download/StudioLogoPlacer_Setup.exe
+          New-Item -ItemType Directory -Force -Path download | Out-Null
+          Copy-Item -Path "Output/StudioLogoPlacer_Setup.exe" -Destination "download/StudioLogoPlacer_Setup.exe" -Force
           git config user.name "github-actions"
           git config user.email "actions@github.com"
           git add download/StudioLogoPlacer_Setup.exe
-          git commit -m "Update StudioLogoPlacer_Setup.exe" || exit 0
-          git push
+          git diff --cached --quiet
+          if ($LASTEXITCODE -ne 0) {
+            git commit -m "Update StudioLogoPlacer_Setup.exe"
+            git push
+          }
