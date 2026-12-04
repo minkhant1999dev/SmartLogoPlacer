@@ -1,8 +1,10 @@
-name: Build & Publish Setup EXE
+name: Build & Save Setup EXE
 
 on:
   push:
     branches: [ main, master ]
+    paths-ignore:
+      - 'download/**'
   workflow_dispatch:
 
 permissions:
@@ -19,9 +21,12 @@ jobs:
         run: |
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" setup.iss
 
-      - name: Publish to GitHub Releases
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v10.0
-          name: Studio Logo Placer v10.0
-          files: Output/StudioLogoPlacer_Setup.exe
+      - name: Save EXE directly into Repo
+        run: |
+          mkdir -p download
+          cp Output/StudioLogoPlacer_Setup.exe download/StudioLogoPlacer_Setup.exe
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add download/StudioLogoPlacer_Setup.exe
+          git commit -m "Update StudioLogoPlacer_Setup.exe" || exit 0
+          git push
