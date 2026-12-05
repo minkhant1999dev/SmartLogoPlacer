@@ -957,37 +957,41 @@
         copyNextFile();
     }
 
-    // Click Drop Zone to Browse & Multi-Select Photos
-    dropZone.onclick = function() {
-        batchFileInput.click();
-    };
+    // Click Drop Zone to Browse & Multi-Select Photos (Safe Null Check)
+    if (dropZone && batchFileInput) {
+        dropZone.onclick = function() {
+            batchFileInput.click();
+        };
 
-    batchFileInput.onchange = function(e) {
-        if (e.target.files && e.target.files.length > 0) {
-            handleSelectedFiles(e.target.files);
-        }
-        batchFileInput.value = "";
-    };
+        batchFileInput.onchange = function(e) {
+            if (e.target.files && e.target.files.length > 0) {
+                handleSelectedFiles(e.target.files);
+            }
+            batchFileInput.value = "";
+        };
+    }
 
     // Drag & Drop Support (Works on non-admin Photoshop setups)
-    dropZone.ondragover = function(e) {
-        e.preventDefault();
-        e.stopPropagation();
-        dropZone.classList.add("dragover");
-    };
-    dropZone.ondragleave = function(e) {
-        e.preventDefault();
-        e.stopPropagation();
-        dropZone.classList.remove("dragover");
-    };
-    dropZone.ondrop = function(e) {
-        e.preventDefault();
-        e.stopPropagation();
-        dropZone.classList.remove("dragover");
-        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-            handleSelectedFiles(e.dataTransfer.files);
-        }
-    };
+    if (dropZone) {
+        dropZone.ondragover = function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            dropZone.classList.add("dragover");
+        };
+        dropZone.ondragleave = function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            dropZone.classList.remove("dragover");
+        };
+        dropZone.ondrop = function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            dropZone.classList.remove("dragover");
+            if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                handleSelectedFiles(e.dataTransfer.files);
+            }
+        };
+    }
 
     function deleteBatchById(batch) {
         deleteFolderRecursive(batch.outputDir);
@@ -1182,6 +1186,9 @@
     var VERSION_JSON_URL = "https://minkhant1999dev.github.io/SmartLogoPlacer/version.json";
     var latestDownloadUrl = "";
 
+    var appVersionBadge = document.getElementById("appVersionBadge");
+    if (appVersionBadge) appVersionBadge.textContent = "v" + APP_VERSION;
+
     var btnCheckUpdate = document.getElementById("btnCheckUpdate");
     var updateModal = document.getElementById("updateModal");
     var updTitle = document.getElementById("updTitle");
@@ -1202,78 +1209,85 @@
         return false;
     }
 
-    btnUpdClose.onclick = function() {
-        updateModal.classList.add("hidden");
-    };
+    if (btnUpdClose && updateModal) {
+        btnUpdClose.onclick = function() {
+            updateModal.classList.add("hidden");
+        };
+    }
 
-    btnCheckUpdate.onclick = function() {
-        updTitle.textContent = "Checking for Updates...";
-        updMsg.textContent = "Current version: v" + APP_VERSION;
-        btnUpdDownload.classList.add("hidden");
-        btnUpdDownload.disabled = false;
-        btnUpdDownload.textContent = "Update Now";
-        updateModal.classList.remove("hidden");
+    if (btnCheckUpdate && updateModal) {
+        btnCheckUpdate.onclick = function() {
+            updTitle.textContent = "Checking for Updates...";
+            updMsg.textContent = "Current version: v" + APP_VERSION;
+            btnUpdDownload.classList.add("hidden");
+            btnUpdDownload.disabled = false;
+            btnUpdDownload.textContent = "Update Now";
+            updateModal.classList.remove("hidden");
 
-        var xhr = new XMLHttpRequest();
-        xhr.open("GET", VERSION_JSON_URL + "?t=" + new Date().getTime(), true);
-        xhr.timeout = 10000;
-        xhr.onreadystatechange = function() {
-            if (xhr.readyState !== 4) return;
-            if (xhr.status === 200) {
-                try {
-                    var info = JSON.parse(xhr.responseText);
-                    if (info && info.version && isNewerVersion(info.version, APP_VERSION)) {
-                        latestDownloadUrl = info.downloadUrl;
-                        updTitle.textContent = "Update Available (v" + info.version + ")";
-                        updMsg.textContent = info.notes || ("A new version v" + info.version + " is ready to install.");
-                        btnUpdDownload.classList.remove("hidden");
-                    } else {
-                        updTitle.textContent = "Up to Date";
-                        updMsg.textContent = "You are using the latest version (v" + APP_VERSION + ").";
+            var xhr = new XMLHttpRequest();
+            xhr.open("GET", VERSION_JSON_URL + "?t=" + new Date().getTime(), true);
+            xhr.timeout = 10000;
+            xhr.onreadystatechange = function() {
+                if (xhr.readyState !== 4) return;
+                if (xhr.status === 200) {
+                    try {
+                        var info = JSON.parse(xhr.responseText);
+                        if (info && info.version && isNewerVersion(info.version, APP_VERSION)) {
+                            latestDownloadUrl = info.downloadUrl;
+                            updTitle.textContent = "Update Available (v" + info.version + ")";
+                            updMsg.textContent = info.notes || ("A new version v" + info.version + " is ready to install.");
+                            btnUpdDownload.classList.remove("hidden");
+                        } else {
+                            updTitle.textContent = "Up to Date";
+                            updMsg.textContent = "You are using the latest version (v" + APP_VERSION + ").";
+                        }
+                    } catch (e) {
+                        updTitle.textContent = "Update Check Failed";
+                        updMsg.textContent = "Could not read version info.";
                     }
-                } catch (e) {
-                    updTitle.textContent = "Update Check Failed";
-                    updMsg.textContent = "Could not read version info.";
+                } else {
+                    updTitle.textContent = "Connection Error";
+                    updMsg.textContent = "Could not reach update server.";
                 }
-            } else {
+            };
+            xhr.onerror = function() {
                 updTitle.textContent = "Connection Error";
                 updMsg.textContent = "Could not reach update server.";
-            }
+            };
+            xhr.send();
         };
-        xhr.onerror = function() {
-            updTitle.textContent = "Connection Error";
-            updMsg.textContent = "Could not reach update server.";
+    }
+
+    if (btnUpdDownload && updateModal) {
+        btnUpdDownload.onclick = function() {
+            if (!latestDownloadUrl) return;
+            btnUpdDownload.disabled = true;
+            btnUpdDownload.textContent = "Downloading...";
+            updMsg.textContent = "Downloading installer... Photoshop will close when setup starts.";
+
+            var outExe = path.join(os.tmpdir(), "StudioLogoPlacer_Update.exe");
+            var safeUrl = latestDownloadUrl.replace(/'/g, "''");
+            var safeOut = outExe.replace(/'/g, "''");
+
+            var psCmd =
+                "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; " +
+                "Invoke-WebRequest -Uri '" + safeUrl + "' -OutFile '" + safeOut + "' -UseBasicParsing; " +
+                "Start-Process -FilePath '" + safeOut + "';";
+
+            exec('powershell -NoProfile -ExecutionPolicy Bypass -Command "' + psCmd + '"', function(err) {
+                if (err) {
+                    btnUpdDownload.disabled = false;
+                    btnUpdDownload.textContent = "Retry";
+                    updMsg.textContent = "Download failed. Please try again.";
+                } else {
+                    updateModal.classList.add("hidden");
+                }
+            });
         };
-        xhr.send();
-    };
-
-    btnUpdDownload.onclick = function() {
-        if (!latestDownloadUrl) return;
-        btnUpdDownload.disabled = true;
-        btnUpdDownload.textContent = "Downloading...";
-        updMsg.textContent = "Downloading installer... Photoshop will close when setup starts.";
-
-        var outExe = path.join(os.tmpdir(), "StudioLogoPlacer_Update.exe");
-        var safeUrl = latestDownloadUrl.replace(/'/g, "''");
-        var safeOut = outExe.replace(/'/g, "''");
-
-        var psCmd =
-            "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; " +
-            "Invoke-WebRequest -Uri '" + safeUrl + "' -OutFile '" + safeOut + "' -UseBasicParsing; " +
-            "Start-Process -FilePath '" + safeOut + "';";
-
-        exec('powershell -NoProfile -ExecutionPolicy Bypass -Command "' + psCmd + '"', function(err) {
-            if (err) {
-                btnUpdDownload.disabled = false;
-                btnUpdDownload.textContent = "Retry";
-                updMsg.textContent = "Download failed. Please try again.";
-            } else {
-                updateModal.classList.add("hidden");
-            }
-        });
-    };
+    }
 
     function checkUpdateSilently() {
+        if (!btnCheckUpdate) return;
         var xhr = new XMLHttpRequest();
         xhr.open("GET", VERSION_JSON_URL + "?t=" + new Date().getTime(), true);
         xhr.timeout = 8000;
