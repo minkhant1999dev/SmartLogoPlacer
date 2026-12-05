@@ -1177,8 +1177,8 @@
     // ==========================================
     // SILENT AUTO-UPDATE (HOT-PATCH WITHOUT .EXE)
     // ==========================================
-    var APP_VERSION = "2.0";
-    var VERSION_JSON_URL = "https://minkhant1999dev.github.io/updates/SmartLogoPlacer/version.json";
+    var APP_VERSION = "2.1";
+    var VERSION_JSON_URL = "https://minkhant1999dev.github.io/SmartLogoPlacer/version.json";
 
     var appVersionBadge = document.getElementById("appVersionBadge");
     if (appVersionBadge) appVersionBadge.textContent = "v" + APP_VERSION;
@@ -1286,7 +1286,7 @@
                 if (info && info.version && isNewerVersion(info.version, APP_VERSION)) {
                     if (isManual && updTitle && updMsg) {
                         updTitle.textContent = "Updating to v" + info.version + "...";
-                        updMsg.textContent = "Applying bug fixes automatically...";
+                        updMsg.textContent = "Applying updates automatically...";
                     }
                     applyHotPatch(info, isManual);
                 } else if (isManual && updTitle && updMsg) {
