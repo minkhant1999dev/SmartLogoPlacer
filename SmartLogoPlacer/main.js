@@ -1095,6 +1095,124 @@
         });
     }
 
+    // ==========================================
+    // CHECK FOR UPDATES & AUTO-DOWNLOAD INSTALLER
+    // ==========================================
+    var APP_VERSION = "10.0";
+    var VERSION_JSON_URL = "https://raw.githubusercontent.com/minkhant1999dev/SmartLogoPlacer/main/version.json";
+    var latestDownloadUrl = "";
+
+    var btnCheckUpdate = document.getElementById("btnCheckUpdate");
+    var updateModal = document.getElementById("updateModal");
+    var updTitle = document.getElementById("updTitle");
+    var updMsg = document.getElementById("updMsg");
+    var btnUpdClose = document.getElementById("btnUpdClose");
+    var btnUpdDownload = document.getElementById("btnUpdDownload");
+
+    function isNewerVersion(remoteVer, localVer) {
+        var r = String(remoteVer).split(".");
+        var l = String(localVer).split(".");
+        var maxLen = Math.max(r.length, l.length);
+        for (var i = 0; i < maxLen; i++) {
+            var rv = parseInt(r[i] || "0", 10);
+            var lv = parseInt(l[i] || "0", 10);
+            if (rv > lv) return true;
+            if (rv < lv) return false;
+        }
+        return false;
+    }
+
+    btnUpdClose.onclick = function() {
+        updateModal.classList.add("hidden");
+    };
+
+    btnCheckUpdate.onclick = function() {
+        updTitle.textContent = "Checking for Updates...";
+        updMsg.textContent = "Current version: v" + APP_VERSION;
+        btnUpdDownload.classList.add("hidden");
+        btnUpdDownload.disabled = false;
+        btnUpdDownload.textContent = "Update Now";
+        updateModal.classList.remove("hidden");
+
+        var xhr = new XMLHttpRequest();
+        xhr.open("GET", VERSION_JSON_URL + "?t=" + new Date().getTime(), true);
+        xhr.timeout = 10000;
+        xhr.onreadystatechange = function() {
+            if (xhr.readyState !== 4) return;
+            if (xhr.status === 200) {
+                try {
+                    var info = JSON.parse(xhr.responseText);
+                    if (info && info.version && isNewerVersion(info.version, APP_VERSION)) {
+                        latestDownloadUrl = info.downloadUrl;
+                        updTitle.textContent = "Update Available (v" + info.version + ")";
+                        updMsg.textContent = info.notes || ("A new version v" + info.version + " is ready to install.");
+                        btnUpdDownload.classList.remove("hidden");
+                    } else {
+                        updTitle.textContent = "Up to Date";
+                        updMsg.textContent = "You are using the latest version (v" + APP_VERSION + ").";
+                    }
+                } catch (e) {
+                    updTitle.textContent = "Update Check Failed";
+                    updMsg.textContent = "Could not read version info.";
+                }
+            } else {
+                updTitle.textContent = "Connection Error";
+                updMsg.textContent = "Could not reach update server.";
+            }
+        };
+        xhr.onerror = function() {
+            updTitle.textContent = "Connection Error";
+            updMsg.textContent = "Could not reach update server.";
+        };
+        xhr.send();
+    };
+
+    btnUpdDownload.onclick = function() {
+        if (!latestDownloadUrl) return;
+        btnUpdDownload.disabled = true;
+        btnUpdDownload.textContent = "Downloading...";
+        updMsg.textContent = "Downloading installer... Photoshop will close when setup starts.";
+
+        var outExe = path.join(os.tmpdir(), "StudioLogoPlacer_Update.exe");
+        var safeUrl = latestDownloadUrl.replace(/'/g, "''");
+        var safeOut = outExe.replace(/'/g, "''");
+
+        var psCmd =
+            "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; " +
+            "Invoke-WebRequest -Uri '" + safeUrl + "' -OutFile '" + safeOut + "' -UseBasicParsing; " +
+            "Start-Process -FilePath '" + safeOut + "';";
+
+        exec('powershell -NoProfile -ExecutionPolicy Bypass -Command "' + psCmd + '"', function(err) {
+            if (err) {
+                btnUpdDownload.disabled = false;
+                btnUpdDownload.textContent = "Retry";
+                updMsg.textContent = "Download failed. Please try again.";
+            } else {
+                updateModal.classList.add("hidden");
+            }
+        });
+    };
+
+    function checkUpdateSilently() {
+        var xhr = new XMLHttpRequest();
+        xhr.open("GET", VERSION_JSON_URL + "?t=" + new Date().getTime(), true);
+        xhr.timeout = 8000;
+        xhr.onreadystatechange = function() {
+            if (xhr.readyState === 4 && xhr.status === 200) {
+                try {
+                    var info = JSON.parse(xhr.responseText);
+                    if (info && info.version && isNewerVersion(info.version, APP_VERSION)) {
+                        latestDownloadUrl = info.downloadUrl;
+                        btnCheckUpdate.classList.add("has-update");
+                        btnCheckUpdate.title = "Update Available (v" + info.version + ") - Click to update";
+                    }
+                } catch (e) {}
+            }
+        };
+        xhr.send();
+    }
+
     renderLogoList();
     showView(viewLibrary, true);
+    checkUpdateSilently();
 })();
