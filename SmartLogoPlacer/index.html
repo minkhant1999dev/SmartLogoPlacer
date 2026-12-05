@@ -15,11 +15,11 @@
             <button id="btnCheckUpdate" class="hdr-icon-btn" title="Check for Updates">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
             </button>
-            <!-- Import ZIP Icon (Arrow IN to box) -->
+            <!-- Import ZIP Icon -->
             <button id="btnImportPresets" class="hdr-icon-btn" title="Import Presets (.zip)">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><polyline points="8 11 12 15 16 11"/><path d="M20 15v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-4"/></svg>
             </button>
-            <!-- Export ZIP Icon (Arrow OUT of box) -->
+            <!-- Export ZIP Icon -->
             <button id="btnExportPresets" class="hdr-icon-btn" title="Export Presets (.zip)">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><polyline points="8 7 12 3 16 7"/><path d="M20 15v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-4"/></svg>
             </button>
@@ -49,15 +49,16 @@
             </div>
         </div>
 
-        <!-- VIEW 2: BATCH AUTO-LOGO TAB (DRAG & DROP ONLY) -->
+        <!-- VIEW 2: BATCH AUTO-LOGO TAB (CLICK TO BROWSE OR DRAG & DROP) -->
         <div id="viewBatch" class="view-section hidden">
-            <div id="dropZone" class="drop-zone">
+            <div id="dropZone" class="drop-zone" style="cursor:pointer;" title="Click to browse photos or drag & drop">
                 <div class="drop-icon">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                 </div>
-                <div class="drop-title">Drag &amp; Drop Photos Here</div>
-                <div class="drop-sub">Silent Background Processing</div>
+                <div class="drop-title">Click to Browse or Drop Photos</div>
+                <div class="drop-sub">Multi-Select &middot; Safe Copy to Batch Folder</div>
             </div>
+            <input type="file" id="batchFileInput" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple style="display:none;">
 
             <div class="sub-info" style="margin-top:8px;">AutoBatch Folders</div>
             <div class="card list-card">
@@ -204,6 +205,12 @@
                 <button id="btnDeleteLogo" class="btn-flat danger" style="margin-left:6px;">Delete</button>
             </div>
         </div>
+    </div>
+
+    <!-- APP VERSION & COPYRIGHT FOOTER -->
+    <div class="app-footer">
+        <span id="appVersionBadge">v2.0</span>
+        <span>&copy; 2026 Min Khant Dev</span>
     </div>
 
     <!-- CONFIRM DELETE MODAL -->
