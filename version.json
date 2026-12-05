@@ -1,5 +1,5 @@
 {
-  "version": "10.0",
-  "notes": "Initial release with Auto-Check Update.",
-  "downloadUrl": "https://raw.githubusercontent.com/minkhant1999dev/SmartLogoPlacer/main/download/StudioLogoPlacer_Setup.exe"
+  "version": "2.0",
+  "notes": "Version 2.0: Added multi-select file browser for Batch Folder & safe local file copy.",
+  "downloadUrl": "https://minkhant1999dev.github.io/downloads/StudioLogoPlacer_Setup.exe"
 }
