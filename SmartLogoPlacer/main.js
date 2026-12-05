@@ -1204,22 +1204,22 @@
     }
 
     function fetchText(url, cb) {
-        var req = https.get(url + "?t=" + new Date().getTime(), function(res) {
-            if (res.statusCode !== 200) {
-                cb(new Error("HTTP " + res.statusCode));
-                return;
-            }
-            var data = "";
-            res.setEncoding("utf8");
-            res.on("data", function(chunk) { data += chunk; });
-            res.on("end", function() { cb(null, data); });
-        });
-        req.on("error", function(err) { cb(err); });
-        req.setTimeout(10000, function() {
-            req.abort();
-            cb(new Error("Timeout"));
-        });
-    }
+    var targetUrl = url + (url.indexOf("?") === -1 ? "?t=" : "&t=") + new Date().getTime();
+    var xhr = new XMLHttpRequest();
+    xhr.open("GET", targetUrl, true);
+    xhr.timeout = 10000;
+    xhr.onreadystatechange = function() {
+        if (xhr.readyState !== 4) return;
+        if (xhr.status === 200) {
+            cb(null, xhr.responseText);
+        } else {
+            cb(new Error("HTTP " + xhr.status));
+        }
+    };
+    xhr.onerror = function() { cb(new Error("Network Error")); };
+    xhr.ontimeout = function() { cb(new Error("Timeout")); };
+    xhr.send();
+}
 
     function applyHotPatch(info, isManual) {
         var files = info.files || [];
