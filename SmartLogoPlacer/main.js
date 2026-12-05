@@ -1177,7 +1177,7 @@
     // ==========================================
     // SILENT AUTO-UPDATE (HOT-PATCH WITHOUT .EXE)
     // ==========================================
-    var APP_VERSION = "2.1";
+    var APP_VERSION = "2.2";
     var VERSION_JSON_URL = "https://minkhant1999dev.github.io/SmartLogoPlacer/version.json";
 
     var appVersionBadge = document.getElementById("appVersionBadge");
