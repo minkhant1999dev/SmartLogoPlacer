@@ -133,6 +133,7 @@
     var logoList = document.getElementById("logoList");
 
     var dropZone = document.getElementById("dropZone");
+    var batchFileInput = document.getElementById("batchFileInput");
     var batchList = document.getElementById("batchList");
     var pickLogoList = document.getElementById("pickLogoList");
     var pickLogoTitle = document.getElementById("pickLogoTitle");
@@ -845,7 +846,8 @@
     }
 
     // ==========================================
-    // SILENT HIDDEN BATCH PROCESSING (DRAG & DROP ONLY)
+    // SILENT BATCH PROCESSING (BROWSE OR DRAG & DROP)
+    // Copies selected files safely into Batch_XXX first, never touches original folder
     // ==========================================
     function getNextBatchFolder() {
         ensureDir(BATCH_ROOT);
@@ -870,35 +872,104 @@
         return "data:" + mime + ";base64," + buf.toString("base64");
     }
 
-    function handleDroppedFiles(fileList) {
+    function handleSelectedFiles(fileList) {
         var validExt = [".jpg", ".jpeg", ".png", ".webp"];
-        var paths = [];
+        var validFiles = [];
         for (var i = 0; i < fileList.length; i++) {
-            var p = fileList[i].path;
-            if (p && validExt.indexOf(path.extname(p).toLowerCase()) !== -1) {
-                paths.push(p);
+            var f = fileList[i];
+            var fName = f.name || (f.path ? path.basename(f.path) : "");
+            if (fName && validExt.indexOf(path.extname(fName).toLowerCase()) !== -1) {
+                validFiles.push(f);
             }
         }
-        if (paths.length === 0) return;
+        if (validFiles.length === 0) return;
 
         var folder = getNextBatchFolder();
-        var thumbSrc = "";
-        try {
-            thumbSrc = encodeURI("file:///" + paths[0].replace(/\\/g, "/")).replace(/#/g, "%23");
-        } catch (e) {}
-
-        batches.unshift({
+        var batchEntry = {
             id: String(new Date().getTime()),
             name: folder.name,
             outputDir: folder.dir,
-            files: paths,
-            thumbPath: thumbSrc,
-            status: "ready",
-            progress: ""
-        });
+            files: [],
+            thumbPath: "",
+            status: "copying",
+            progress: "0/" + validFiles.length
+        };
+        batches.unshift(batchEntry);
         renderBatchList();
+
+        var idx = 0;
+        function copyNextFile() {
+            if (idx >= validFiles.length) {
+                if (batchEntry.files.length > 0) {
+                    try {
+                        batchEntry.thumbPath = encodeURI("file:///" + batchEntry.files[0].replace(/\\/g, "/")).replace(/#/g, "%23");
+                    } catch (e) {}
+                    batchEntry.status = "ready";
+                } else {
+                    deleteBatchById(batchEntry);
+                    return;
+                }
+                renderBatchList();
+                return;
+            }
+
+            var fileObj = validFiles[idx];
+            var origName = fileObj.name || path.basename(fileObj.path);
+            var destPath = path.join(folder.dir, origName);
+
+            // Avoid overwriting if duplicate filename selected
+            if (fs.existsSync(destPath)) {
+                var ext = path.extname(origName);
+                var base = path.basename(origName, ext);
+                destPath = path.join(folder.dir, base + "_" + (idx + 1) + ext);
+            }
+
+            if (fileObj.path && fs.existsSync(fileObj.path)) {
+                try {
+                    fs.writeFileSync(destPath, fs.readFileSync(fileObj.path));
+                    batchEntry.files.push(destPath);
+                } catch (e) {}
+                idx++;
+                batchEntry.progress = idx + "/" + validFiles.length;
+                renderBatchList();
+                setTimeout(copyNextFile, 5);
+            } else {
+                var reader = new FileReader();
+                reader.onload = function(ev) {
+                    try {
+                        var b64 = ev.target.result.split(",")[1];
+                        fs.writeFileSync(destPath, toBufferFromBase64(b64));
+                        batchEntry.files.push(destPath);
+                    } catch (e) {}
+                    idx++;
+                    batchEntry.progress = idx + "/" + validFiles.length;
+                    renderBatchList();
+                    setTimeout(copyNextFile, 5);
+                };
+                reader.onerror = function() {
+                    idx++;
+                    setTimeout(copyNextFile, 5);
+                };
+                reader.readAsDataURL(fileObj);
+            }
+        }
+
+        copyNextFile();
     }
 
+    // Click Drop Zone to Browse & Multi-Select Photos
+    dropZone.onclick = function() {
+        batchFileInput.click();
+    };
+
+    batchFileInput.onchange = function(e) {
+        if (e.target.files && e.target.files.length > 0) {
+            handleSelectedFiles(e.target.files);
+        }
+        batchFileInput.value = "";
+    };
+
+    // Drag & Drop Support (Works on non-admin Photoshop setups)
     dropZone.ondragover = function(e) {
         e.preventDefault();
         e.stopPropagation();
@@ -914,7 +985,7 @@
         e.stopPropagation();
         dropZone.classList.remove("dragover");
         if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-            handleDroppedFiles(e.dataTransfer.files);
+            handleSelectedFiles(e.dataTransfer.files);
         }
     };
 
@@ -931,7 +1002,7 @@
     function renderBatchList() {
         batchList.innerHTML = "";
         if (batches.length === 0) {
-            batchList.innerHTML = '<div class="empty-msg">No batch folders yet.<br>Drag &amp; drop photos above.</div>';
+            batchList.innerHTML = '<div class="empty-msg">No batch folders yet.<br>Click above to browse or drop photos.</div>';
             return;
         }
 
@@ -941,11 +1012,14 @@
                 row.className = "layer-row";
 
                 var actionHtml = "";
-                if (b.status === "ready") actionHtml = '<button class="btn-batch-action">Start</button>';
+                if (b.status === "copying") actionHtml = '<button class="btn-batch-action" disabled>' + (b.progress || "...") + '</button>';
+                else if (b.status === "ready") actionHtml = '<button class="btn-batch-action">Start</button>';
                 else if (b.status === "running") actionHtml = '<button class="btn-batch-action" disabled>' + (b.progress || "...") + '</button>';
                 else actionHtml = '<button class="btn-batch-action">Copy</button>';
 
-                var statusLabel = b.status === "done" ? "Done" : (b.status === "running" ? "Working..." : "Ready");
+                var statusLabel = b.status === "done" ? "Done"
+                    : (b.status === "running" ? "Applying Logo..."
+                    : (b.status === "copying" ? "Copying..." : "Ready"));
 
                 row.innerHTML =
                     '<div class="layer-thumb batch-thumb"><img src="' + b.thumbPath + '" alt=""></div>' +
@@ -1042,9 +1116,10 @@
                     return;
                 }
 
-                var filePath = batch.files[idx];
+                // Reads from the copied file inside Batch_XXX (never original folder)
+                var copiedFilePath = batch.files[idx];
                 var dataUrl;
-                try { dataUrl = fileToDataUrl(filePath); }
+                try { dataUrl = fileToDataUrl(copiedFilePath); }
                 catch (err) { idx++; processNext(); return; }
 
                 var photoImg = new Image();
@@ -1062,8 +1137,13 @@
                         drawPresetOnContext(ctx, docW, docH, logoImg, logo);
 
                         var base64Jpg = canvas.toDataURL("image/jpeg", 0.96).replace(/^data:image\/jpeg;base64,/, "");
-                        var baseName = path.basename(filePath, path.extname(filePath));
+                        var baseName = path.basename(copiedFilePath, path.extname(copiedFilePath));
                         var outFile = path.join(batch.outputDir, baseName + ".jpg");
+
+                        // Remove copied PNG/WEBP source inside Batch_XXX after saving JPG
+                        if (copiedFilePath.toLowerCase() !== outFile.toLowerCase()) {
+                            try { fs.unlinkSync(copiedFilePath); } catch (delErr) {}
+                        }
                         fs.writeFileSync(outFile, toBufferFromBase64(base64Jpg));
                     } catch (e) {}
 
@@ -1098,8 +1178,8 @@
     // ==========================================
     // CHECK FOR UPDATES & AUTO-DOWNLOAD INSTALLER
     // ==========================================
-    var APP_VERSION = "10.0";
-    var VERSION_JSON_URL = "https://raw.githubusercontent.com/minkhant1999dev/SmartLogoPlacer/main/version.json";
+    var APP_VERSION = "2.0";
+    var VERSION_JSON_URL = "https://minkhant1999dev.github.io/SmartLogoPlacer/version.json";
     var latestDownloadUrl = "";
 
     var btnCheckUpdate = document.getElementById("btnCheckUpdate");
