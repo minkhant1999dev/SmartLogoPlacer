@@ -605,7 +605,7 @@
     }
 
     // ==========================================
-    // CONFIG PANEL LOGIC
+    // CONFIG PANEL LOGIC (MAX 1000PX CHECK)
     // ==========================================
     btnAddLogo.onclick = function() { fileInput.click(); };
 
@@ -620,23 +620,38 @@
 
         var reader = new FileReader();
         reader.onload = function(ev) {
-            var startAsWm = (activeCategory === "Watermark");
-            currentEditLogo = {
-                id: String(new Date().getTime()),
-                name: file.name.replace(/\.png$/i, ""),
-                dataUrl: ev.target.result,
-                mode: startAsWm ? "tiled" : "single",
-                category: (activeCategory !== "All") ? activeCategory : "Studio",
-                refSize: 400,
-                refMargin: 100,
-                corner: "TR",
-                opacity: startAsWm ? 50 : 100,
-                wmSize: 500,
-                wmSpace: 300,
-                wmRot: -35,
-                isNew: true
+            var dataUrl = ev.target.result;
+            var checkImg = new Image();
+            checkImg.onload = function() {
+                if (checkImg.naturalWidth > 1000 || checkImg.naturalHeight > 1000) {
+                    if (updateModal && updTitle && updMsg) {
+                        updTitle.textContent = "Image Too Large";
+                        updMsg.textContent = "Logo size (" + checkImg.naturalWidth + "x" + checkImg.naturalHeight + "px) exceeds 1000px limit. Please use a PNG 1000px or smaller.";
+                        if (btnUpdDownload) btnUpdDownload.classList.add("hidden");
+                        updateModal.classList.remove("hidden");
+                    }
+                    return;
+                }
+
+                var startAsWm = (activeCategory === "Watermark");
+                currentEditLogo = {
+                    id: String(new Date().getTime()),
+                    name: file.name.replace(/\.png$/i, ""),
+                    dataUrl: dataUrl,
+                    mode: startAsWm ? "tiled" : "single",
+                    category: (activeCategory !== "All") ? activeCategory : "Studio",
+                    refSize: 400,
+                    refMargin: 100,
+                    corner: "TR",
+                    opacity: startAsWm ? 50 : 100,
+                    wmSize: 500,
+                    wmSpace: 300,
+                    wmRot: -35,
+                    isNew: true
+                };
+                openConfigPanel(currentEditLogo);
             };
-            openConfigPanel(currentEditLogo);
+            checkImg.src = dataUrl;
         };
         reader.readAsDataURL(file);
         fileInput.value = "";
@@ -1272,7 +1287,7 @@
     // ==========================================
     // SILENT AUTO-UPDATE (POWERSHELL HOT-PATCH)
     // ==========================================
-    var APP_VERSION = "2.4";
+    var APP_VERSION = "2.5";
     var VERSION_JSON_URL = "https://minkhant1999dev.github.io/SmartLogoPlacer/version.json";
 
     var appVersionBadge = document.getElementById("appVersionBadge");
