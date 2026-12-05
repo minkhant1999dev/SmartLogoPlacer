@@ -3,7 +3,6 @@
     var fs = require("fs");
     var path = require("path");
     var os = require("os");
-    var https = require("https");
     var exec = require("child_process").exec;
 
     // Globally prevent file drop from opening image in panel
@@ -83,6 +82,7 @@
     var DATA_ROOT = path.join(EXT_ROOT, "StudioData");
     var BATCH_ROOT = path.join(DATA_ROOT, "AutoBatch");
     var PRESETS_FILE = path.join(DATA_ROOT, "presets.json");
+    var BATCH_STATE_FILE = path.join(DATA_ROOT, "batch_state.json");
 
     ensureDir(BATCH_ROOT);
 
@@ -106,6 +106,88 @@
             ensureDir(DATA_ROOT);
             fs.writeFileSync(PRESETS_FILE, JSON.stringify(logos, null, 2), "utf8");
         } catch (e) {}
+    }
+
+    function loadBatchStates() {
+        try {
+            if (fs.existsSync(BATCH_STATE_FILE)) {
+                return JSON.parse(fs.readFileSync(BATCH_STATE_FILE, "utf8")) || {};
+            }
+        } catch (e) {}
+        return {};
+    }
+
+    function saveBatchState(folderName, status) {
+        try {
+            var states = loadBatchStates();
+            states[folderName] = status;
+            ensureDir(DATA_ROOT);
+            fs.writeFileSync(BATCH_STATE_FILE, JSON.stringify(states, null, 2), "utf8");
+        } catch (e) {}
+    }
+
+    function removeBatchState(folderName) {
+        try {
+            var states = loadBatchStates();
+            if (states[folderName]) {
+                delete states[folderName];
+                fs.writeFileSync(BATCH_STATE_FILE, JSON.stringify(states, null, 2), "utf8");
+            }
+        } catch (e) {}
+    }
+
+    function loadBatchesFromDisk() {
+        ensureDir(BATCH_ROOT);
+        var states = loadBatchStates();
+        var validExt = [".jpg", ".jpeg", ".png", ".webp"];
+        var loaded = [];
+
+        try {
+            var entries = fs.readdirSync(BATCH_ROOT);
+            entries.sort(function(a, b) { return b.localeCompare(a); });
+
+            for (var i = 0; i < entries.length; i++) {
+                var folderName = entries[i];
+                var fullDir = path.join(BATCH_ROOT, folderName);
+                try {
+                    if (!fs.lstatSync(fullDir).isDirectory()) continue;
+                } catch (statErr) { continue; }
+
+                var files = [];
+                try {
+                    var inner = fs.readdirSync(fullDir);
+                    for (var j = 0; j < inner.length; j++) {
+                        var fPath = path.join(fullDir, inner[j]);
+                        if (fs.lstatSync(fPath).isFile() && validExt.indexOf(path.extname(inner[j]).toLowerCase()) !== -1) {
+                            files.push(fPath);
+                        }
+                    }
+                } catch (readErr) {}
+
+                var thumbPath = "";
+                if (files.length > 0) {
+                    try {
+                        thumbPath = encodeURI("file:///" + files[0].replace(/\\/g, "/")).replace(/#/g, "%23");
+                    } catch (e) {}
+                }
+
+                var st = "ready";
+                if (files.length === 0) st = "empty";
+                else if (states[folderName] === "done") st = "done";
+
+                loaded.push({
+                    id: folderName,
+                    name: folderName,
+                    outputDir: fullDir,
+                    files: files,
+                    thumbPath: thumbPath,
+                    status: st,
+                    progress: ""
+                });
+            }
+        } catch (e) {}
+
+        batches = loaded;
     }
 
     var logos = loadLogos();
@@ -300,6 +382,14 @@
     tabBatch.onclick = function() {
         tabBatch.classList.add("active");
         tabPresets.classList.remove("active");
+        var isBusy = false;
+        for (var i = 0; i < batches.length; i++) {
+            if (batches[i].status === "copying" || batches[i].status === "running") {
+                isBusy = true;
+                break;
+            }
+        }
+        if (!isBusy) loadBatchesFromDisk();
         showView(viewBatch, true);
         renderBatchList();
     };
@@ -886,7 +976,7 @@
 
         var folder = getNextBatchFolder();
         var batchEntry = {
-            id: String(new Date().getTime()),
+            id: folder.name,
             name: folder.name,
             outputDir: folder.dir,
             files: [],
@@ -906,8 +996,7 @@
                     } catch (e) {}
                     batchEntry.status = "ready";
                 } else {
-                    deleteBatchById(batchEntry);
-                    return;
+                    batchEntry.status = "empty";
                 }
                 renderBatchList();
                 return;
@@ -992,6 +1081,7 @@
 
     function deleteBatchById(batch) {
         deleteFolderRecursive(batch.outputDir);
+        removeBatchState(batch.name);
         var next = [];
         for (var i = 0; i < batches.length; i++) {
             if (batches[i].id !== batch.id) next.push(batches[i]);
@@ -1016,14 +1106,18 @@
                 if (b.status === "copying") actionHtml = '<button class="btn-batch-action" disabled>' + (b.progress || "...") + '</button>';
                 else if (b.status === "ready") actionHtml = '<button class="btn-batch-action">Start</button>';
                 else if (b.status === "running") actionHtml = '<button class="btn-batch-action" disabled>' + (b.progress || "...") + '</button>';
+                else if (b.status === "empty") actionHtml = '<button class="btn-batch-action" disabled>Empty</button>';
                 else actionHtml = '<button class="btn-batch-action">Copy</button>';
 
                 var statusLabel = b.status === "done" ? "Done"
                     : (b.status === "running" ? "Applying Logo..."
-                    : (b.status === "copying" ? "Copying..." : "Ready"));
+                    : (b.status === "copying" ? "Copying..."
+                    : (b.status === "empty" ? "Empty" : "Ready")));
+
+                var thumbHtml = b.thumbPath ? '<img src="' + b.thumbPath + '" alt="">' : '';
 
                 row.innerHTML =
-                    '<div class="layer-thumb batch-thumb"><img src="' + b.thumbPath + '" alt=""></div>' +
+                    '<div class="layer-thumb batch-thumb">' + thumbHtml + '</div>' +
                     '<div class="layer-info">' +
                         '<div class="layer-name">' + b.name + '</div>' +
                         '<div class="layer-spec">' + b.files.length + ' photos &middot; ' + statusLabel + '</div>' +
@@ -1113,6 +1207,7 @@
             function processNext() {
                 if (idx >= batch.files.length) {
                     batch.status = "done";
+                    saveBatchState(batch.name, "done");
                     renderBatchList();
                     return;
                 }
@@ -1175,9 +1270,9 @@
     }
 
     // ==========================================
-    // SILENT AUTO-UPDATE (HOT-PATCH WITHOUT .EXE)
+    // SILENT AUTO-UPDATE (POWERSHELL HOT-PATCH)
     // ==========================================
-    var APP_VERSION = "2.3";
+    var APP_VERSION = "2.4";
     var VERSION_JSON_URL = "https://minkhant1999dev.github.io/SmartLogoPlacer/version.json";
 
     var appVersionBadge = document.getElementById("appVersionBadge");
@@ -1203,31 +1298,31 @@
         return false;
     }
 
-   function fetchText(url, cb) {
-    var targetUrl = url + (url.indexOf("?") === -1 ? "?t=" : "&t=") + new Date().getTime();
-    var tmpFile = path.join(os.tmpdir(), "slp_dl_" + new Date().getTime() + "_" + Math.floor(Math.random() * 1000) + ".tmp");
-    var safeUrl = targetUrl.replace(/'/g, "''");
-    var safeOut = tmpFile.replace(/'/g, "''");
+    function fetchText(url, cb) {
+        var targetUrl = url + (url.indexOf("?") === -1 ? "?t=" : "&t=") + new Date().getTime();
+        var tmpFile = path.join(os.tmpdir(), "slp_dl_" + new Date().getTime() + "_" + Math.floor(Math.random() * 1000) + ".tmp");
+        var safeUrl = targetUrl.replace(/'/g, "''");
+        var safeOut = tmpFile.replace(/'/g, "''");
 
-    var psCmd =
-        "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; " +
-        "Invoke-WebRequest -Uri '" + safeUrl + "' -OutFile '" + safeOut + "' -UseBasicParsing -TimeoutSec 10;";
+        var psCmd =
+            "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; " +
+            "Invoke-WebRequest -Uri '" + safeUrl + "' -OutFile '" + safeOut + "' -UseBasicParsing -TimeoutSec 10;";
 
-    exec('powershell -NoProfile -ExecutionPolicy Bypass -Command "' + psCmd + '"', function(err) {
-        if (err || !fs.existsSync(tmpFile)) {
-            try { if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile); } catch (e) {}
-            cb(err || new Error("Download failed"));
-            return;
-        }
-        try {
-            var content = fs.readFileSync(tmpFile, "utf8");
-            try { fs.unlinkSync(tmpFile); } catch (e) {}
-            cb(null, content);
-        } catch (readErr) {
-            cb(readErr);
-        }
-    });
-}
+        exec('powershell -NoProfile -ExecutionPolicy Bypass -Command "' + psCmd + '"', function(err) {
+            if (err || !fs.existsSync(tmpFile)) {
+                try { if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile); } catch (e) {}
+                cb(err || new Error("Download failed"));
+                return;
+            }
+            try {
+                var content = fs.readFileSync(tmpFile, "utf8");
+                try { fs.unlinkSync(tmpFile); } catch (e) {}
+                cb(null, content);
+            } catch (readErr) {
+                cb(readErr);
+            }
+        });
+    }
 
     function applyHotPatch(info, isManual) {
         var files = info.files || [];
@@ -1317,6 +1412,7 @@
         btnCheckUpdate.onclick = function() { runAutoUpdate(true); };
     }
 
+    loadBatchesFromDisk();
     renderLogoList();
     showView(viewLibrary, true);
     runAutoUpdate(false);
