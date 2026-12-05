@@ -1203,22 +1203,30 @@
         return false;
     }
 
-    function fetchText(url, cb) {
+   function fetchText(url, cb) {
     var targetUrl = url + (url.indexOf("?") === -1 ? "?t=" : "&t=") + new Date().getTime();
-    var xhr = new XMLHttpRequest();
-    xhr.open("GET", targetUrl, true);
-    xhr.timeout = 10000;
-    xhr.onreadystatechange = function() {
-        if (xhr.readyState !== 4) return;
-        if (xhr.status === 200) {
-            cb(null, xhr.responseText);
-        } else {
-            cb(new Error("HTTP " + xhr.status));
+    var tmpFile = path.join(os.tmpdir(), "slp_dl_" + new Date().getTime() + "_" + Math.floor(Math.random() * 1000) + ".tmp");
+    var safeUrl = targetUrl.replace(/'/g, "''");
+    var safeOut = tmpFile.replace(/'/g, "''");
+
+    var psCmd =
+        "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; " +
+        "Invoke-WebRequest -Uri '" + safeUrl + "' -OutFile '" + safeOut + "' -UseBasicParsing -TimeoutSec 10;";
+
+    exec('powershell -NoProfile -ExecutionPolicy Bypass -Command "' + psCmd + '"', function(err) {
+        if (err || !fs.existsSync(tmpFile)) {
+            try { if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile); } catch (e) {}
+            cb(err || new Error("Download failed"));
+            return;
         }
-    };
-    xhr.onerror = function() { cb(new Error("Network Error")); };
-    xhr.ontimeout = function() { cb(new Error("Timeout")); };
-    xhr.send();
+        try {
+            var content = fs.readFileSync(tmpFile, "utf8");
+            try { fs.unlinkSync(tmpFile); } catch (e) {}
+            cb(null, content);
+        } catch (readErr) {
+            cb(readErr);
+        }
+    });
 }
 
     function applyHotPatch(info, isManual) {
