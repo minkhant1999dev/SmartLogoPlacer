@@ -2,237 +2,201 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Smart Logo Placer</title>
+    <title>Smart Logo</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <div class="top-accent"></div>
+    <div class="app-shell">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="brand-title">SMART <span>LOGO</span></div>
+            <div class="header-actions">
+                <button id="btnOpenSettings" class="icon-btn" title="Settings">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                </button>
+                <button id="btnAddLogo" class="btn-add-png">+ PNG</button>
+            </div>
+            <input type="file" id="fileInput" accept=".png,image/png" class="hidden">
+            <input type="file" id="importZipInput" accept=".zip" class="hidden">
+        </header>
 
-    <div class="app-header">
-        <div class="brand">STUDIO<span>LOGO</span></div>
-        <div class="header-actions">
-            <!-- Check Update Icon -->
-            <button id="btnCheckUpdate" class="hdr-icon-btn" title="Check for Updates">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
-            </button>
-            <!-- Import ZIP Icon -->
-            <button id="btnImportPresets" class="hdr-icon-btn" title="Import Presets (.zip)">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><polyline points="8 11 12 15 16 11"/><path d="M20 15v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-4"/></svg>
-            </button>
-            <!-- Export ZIP Icon -->
-            <button id="btnExportPresets" class="hdr-icon-btn" title="Export Presets (.zip)">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><polyline points="8 7 12 3 16 7"/><path d="M20 15v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-4"/></svg>
-            </button>
-            <button id="btnAddLogo" class="icon-btn" title="Import PNG Logo">+ PNG</button>
-            <input type="file" id="fileInput" accept="image/png" style="display:none;">
-            <input type="file" id="importZipInput" accept=".zip" style="display:none;">
+        <!-- Main Tabs -->
+        <div id="mainTabBar" class="tab-bar">
+            <button id="tabPresets" class="tab-btn active">Presets</button>
+            <button id="tabBatch" class="tab-btn">Batch Folder</button>
         </div>
-    </div>
 
-    <div class="tab-bar" id="mainTabBar">
-        <button id="tabPresets" class="tab-btn active">Presets</button>
-        <button id="tabBatch" class="tab-btn">Batch Folder</button>
-    </div>
-
-    <div class="main-scroll">
-        <!-- VIEW 1: PRESETS LIBRARY -->
-        <div id="viewLibrary" class="view-section">
-            <div class="cat-bar" id="catBar">
+        <!-- View 1: Presets Library -->
+        <div id="viewLibrary" class="view">
+            <div class="cat-bar">
                 <button class="cat-pill active" data-cat="All">All</button>
                 <button class="cat-pill" data-cat="Studio">Studio</button>
                 <button class="cat-pill" data-cat="Client">Client</button>
                 <button class="cat-pill" data-cat="Watermark">Watermark</button>
             </div>
-            <div class="sub-info">Drag rows to reorder &middot; Click to Place</div>
-            <div class="card list-card">
-                <div id="logoList" class="layer-list"></div>
+            <div class="hint-text">Drag rows to reorder &middot; Click to Place</div>
+            <div id="logoList" class="list-box"></div>
+        </div>
+
+        <!-- View 2: Batch Folder -->
+        <div id="viewBatch" class="view hidden">
+            <div id="dropZone" class="drop-zone">
+                <div class="drop-title">+ Browse or Drop Photos</div>
+                <div class="drop-sub">JPG, PNG, WEBP supported</div>
+                <input type="file" id="batchFileInput" accept=".jpg,.jpeg,.png,.webp" multiple class="hidden">
+            </div>
+            <div id="batchList" class="list-box"></div>
+        </div>
+
+        <!-- View 3: Pick Logo for Batch -->
+        <div id="viewBatchPickLogo" class="view hidden">
+            <div class="sub-header">
+                <span id="pickLogoTitle" class="sub-title">Select Logo</span>
+                <button id="btnClosePick" class="icon-btn" title="Close">&times;</button>
+            </div>
+            <div id="pickLogoList" class="list-box"></div>
+            <div class="sub-footer">
+                <button id="btnCancelPick" class="btn-secondary full">Cancel</button>
             </div>
         </div>
 
-        <!-- VIEW 2: BATCH AUTO-LOGO TAB (CLICK TO BROWSE OR DRAG & DROP) -->
-        <div id="viewBatch" class="view-section hidden">
-            <div id="dropZone" class="drop-zone" style="cursor:pointer;" title="Click to browse photos or drag & drop">
-                <div class="drop-icon">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <!-- View 4: Config Preset -->
+        <div id="viewConfig" class="view hidden">
+            <div class="sub-header">
+                <span id="configTitle" class="sub-title">Preset</span>
+                <button id="btnCloseConfig" class="icon-btn" title="Close">&times;</button>
+            </div>
+
+            <div class="config-body">
+                <div class="seg-row">
+                    <button id="btnModeSingle" class="seg-btn active">Single Logo</button>
+                    <button id="btnModeTiled" class="seg-btn">Full Watermark</button>
                 </div>
-                <div class="drop-title">Click to Browse or Drop Photos</div>
-                <div class="drop-sub">Multi-Select &middot; Safe Copy to Batch Folder</div>
-            </div>
-            <input type="file" id="batchFileInput" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple style="display:none;">
 
-            <div class="sub-info" style="margin-top:8px;">AutoBatch Folders</div>
-            <div class="card list-card">
-                <div id="batchList" class="layer-list"></div>
-            </div>
-        </div>
+                <div class="preview-box">
+                    <div class="preview-tools">
+                        <button id="btnOrientV" class="mini-btn active">V</button>
+                        <button id="btnOrientH" class="mini-btn">H</button>
+                        <button id="btnBgDark" class="mini-btn active">Dark</button>
+                        <button id="btnBgLight" class="mini-btn">Light</button>
+                    </div>
+                    <canvas id="previewCanvas" width="88" height="132"></canvas>
+                </div>
 
-        <!-- VIEW 3: SELECT LOGO PRESET FOR BATCH -->
-        <div id="viewBatchPickLogo" class="view-section hidden">
-            <div class="view-bar">
-                <span id="pickLogoTitle" class="view-title">Select Logo for Batch</span>
-                <button id="btnClosePick" class="close-btn" title="Close">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                </button>
-            </div>
-            <div class="sub-info">Choose a saved logo preset to apply</div>
-            <div class="card list-card">
-                <div id="pickLogoList" class="layer-list"></div>
-            </div>
-            <div class="bottom-bar">
-                <button id="btnCancelPick" class="btn-flat">Back</button>
-            </div>
-        </div>
-
-        <!-- VIEW 4: CALIBRATE PRESET -->
-        <div id="viewConfig" class="view-section hidden">
-            <div class="view-bar">
-                <span id="configTitle" class="view-title">Calibrate Preset</span>
-                <button id="btnCloseConfig" class="close-btn" title="Close">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                </button>
-            </div>
-
-            <div class="card">
-                <div class="cat-select-row">
-                    <span class="section-label">Category</span>
-                    <div class="cat-mini-pills">
-                        <button class="cfg-cat-btn active" data-cat="Studio">Studio</button>
-                        <button class="cfg-cat-btn" data-cat="Client">Client</button>
-                        <button class="cfg-cat-btn" data-cat="Watermark">Watermark</button>
+                <div class="cfg-section">
+                    <div class="cfg-label">Category</div>
+                    <div class="seg-row">
+                        <button class="seg-btn cfg-cat-btn active" data-cat="Studio">Studio</button>
+                        <button class="seg-btn cfg-cat-btn" data-cat="Client">Client</button>
+                        <button class="seg-btn cfg-cat-btn" data-cat="Watermark">Watermark</button>
                     </div>
                 </div>
 
-                <div class="orient-toggle">
-                    <button id="btnModeSingle" class="orient-btn active">Single Logo</button>
-                    <button id="btnModeTiled" class="orient-btn">Watermark Pattern</button>
-                </div>
-
-                <div class="preview-toolbar">
-                    <div class="pt-group">
-                        <button id="btnOrientV" class="pt-icon-btn active" title="Vertical (4:6)">
-                            <svg width="9" height="13" viewBox="0 0 10 14" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="1" y="1" width="8" height="12" rx="1.2"/></svg>
-                            <span>4:6</span>
-                        </button>
-                        <button id="btnOrientH" class="pt-icon-btn" title="Horizontal (6:4)">
-                            <svg width="13" height="9" viewBox="0 0 14 10" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="1" y="1" width="12" height="8" rx="1.2"/></svg>
-                            <span>6:4</span>
-                        </button>
-                    </div>
-                    <div class="pt-group">
-                        <button id="btnBgDark" class="pt-swatch swatch-dark active" title="Dark Background"></button>
-                        <button id="btnBgLight" class="pt-swatch swatch-light" title="White Background"></button>
-                    </div>
-                </div>
-
-                <div class="preview-box-wrap">
-                    <canvas id="previewCanvas" class="canvas-preview" width="88" height="132"></canvas>
-                </div>
-
-                <!-- SINGLE MODE CONTROLS -->
                 <div id="singleControls">
-                    <div class="section-head-row">
-                        <span class="section-label">Anchor Position</span>
-                        <button id="btnDefaultVal" class="btn-mini-default" title="Set 400px / Margin 100px / 100%">Default (400/100)</button>
-                    </div>
-
-                    <div class="corner-mini-row">
-                        <button class="pos-btn" data-corner="TL">TL</button>
-                        <button class="pos-btn" data-corner="TR">TR</button>
-                    </div>
-                    <div class="corner-mini-row" style="margin-bottom:10px;">
-                        <button class="pos-btn" data-corner="BL">BL</button>
-                        <button class="pos-btn" data-corner="BR">BR</button>
-                    </div>
-
-                    <div class="slider-row">
-                        <div class="slider-head">
-                            <span>Logo Size</span>
-                            <span class="slider-val"><b id="valSize">400</b> px</span>
+                    <div class="cfg-section">
+                        <div class="cfg-label-row">
+                            <span class="cfg-label">Position</span>
+                            <button id="btnDefaultVal" class="link-btn">Reset Default</button>
                         </div>
-                        <input type="range" id="sliderSize" min="100" max="2000" step="10" value="400">
+                        <div class="pos-grid">
+                            <button class="pos-btn" data-corner="TL">TL</button>
+                            <button class="pos-btn active" data-corner="TR">TR</button>
+                            <button class="pos-btn" data-corner="BL">BL</button>
+                            <button class="pos-btn" data-corner="BR">BR</button>
+                        </div>
                     </div>
 
-                    <div class="slider-row">
-                        <div class="slider-head">
-                            <span>Edge Margin</span>
-                            <span class="slider-val"><b id="valMargin">100</b> px</span>
-                        </div>
-                        <input type="range" id="sliderMargin" min="0" max="1000" step="10" value="100">
+                    <div class="slider-group">
+                        <div class="slider-head"><span>Size</span><span><b id="valSize">400</b>px</span></div>
+                        <input type="range" id="sliderSize" min="80" max="1200" step="10" value="400">
+                    </div>
+
+                    <div class="slider-group">
+                        <div class="slider-head"><span>Margin</span><span><b id="valMargin">100</b>px</span></div>
+                        <input type="range" id="sliderMargin" min="0" max="400" step="10" value="100">
                     </div>
                 </div>
 
-                <!-- TILED WATERMARK CONTROLS -->
                 <div id="tiledControls" class="hidden">
-                    <div class="slider-row">
-                        <div class="slider-head">
-                            <span>Logo Size</span>
-                            <span class="slider-val"><b id="valWmSize">500</b> px</span>
-                        </div>
-                        <input type="range" id="sliderWmSize" min="100" max="1500" step="10" value="500">
+                    <div class="slider-group">
+                        <div class="slider-head"><span>Watermark Size</span><span><b id="valWmSize">500</b>px</span></div>
+                        <input type="range" id="sliderWmSize" min="150" max="1200" step="10" value="500">
                     </div>
-
-                    <div class="slider-row">
-                        <div class="slider-head">
-                            <span>Spacing</span>
-                            <span class="slider-val"><b id="valWmSpace">300</b> px</span>
-                        </div>
-                        <input type="range" id="sliderWmSpace" min="50" max="1500" step="10" value="300">
+                    <div class="slider-group">
+                        <div class="slider-head"><span>Spacing</span><span><b id="valWmSpace">300</b>px</span></div>
+                        <input type="range" id="sliderWmSpace" min="50" max="800" step="10" value="300">
                     </div>
-
-                    <div class="slider-row">
-                        <div class="slider-head">
-                            <span>Rotation</span>
-                            <span class="slider-val"><b id="valWmRot">-35</b>&deg;</span>
-                        </div>
+                    <div class="slider-group">
+                        <div class="slider-head"><span>Rotation</span><span><b id="valWmRot">-35</b>&deg;</span></div>
                         <input type="range" id="sliderWmRot" min="-90" max="90" step="5" value="-35">
                     </div>
                 </div>
 
-                <!-- SHARED OPACITY SLIDER -->
-                <div class="slider-row">
-                    <div class="slider-head">
-                        <span>Opacity</span>
-                        <span class="slider-val"><b id="valOpacity">100</b>%</span>
-                    </div>
+                <div class="slider-group">
+                    <div class="slider-head"><span>Opacity</span><span><b id="valOpacity">100</b>%</span></div>
                     <input type="range" id="sliderOpacity" min="5" max="100" step="5" value="100">
                 </div>
 
-                <button id="btnSavePreset" class="btn-pill-blue">Save Preset</button>
+                <div class="cfg-actions">
+                    <button id="btnSavePreset" class="btn-primary">Save</button>
+                    <button id="btnCancelConfig" class="btn-secondary">Cancel</button>
+                    <button id="btnDeleteLogo" class="btn-danger">Delete</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- View 5: Settings Page -->
+        <div id="viewSettings" class="view hidden">
+            <div class="sub-header">
+                <span class="sub-title">Settings</span>
+                <button id="btnCloseSettings" class="icon-btn" title="Back">&times;</button>
             </div>
 
-            <div class="bottom-bar">
-                <button id="btnCancelConfig" class="btn-flat">Back</button>
-                <button id="btnDeleteLogo" class="btn-flat danger" style="margin-left:6px;">Delete</button>
+            <div class="settings-list">
+                <div class="settings-card">
+                    <div class="settings-card-title">Presets Backup (.ZIP)</div>
+                    <div class="settings-card-desc">Export all saved logos to a single ZIP file or import from another PC.</div>
+                    <div class="settings-btn-row">
+                        <button id="btnExportPresets" class="settings-btn primary">Export ZIP</button>
+                        <button id="btnImportPresets" class="settings-btn">Import ZIP</button>
+                    </div>
+                </div>
+
+                <div class="settings-card">
+                    <div class="settings-card-title">Software Update</div>
+                    <div class="settings-card-desc">Check for the latest features and fixes automatically.</div>
+                    <button id="btnCheckUpdate" class="settings-btn full">Check for Updates</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <footer class="app-footer">
+            <span id="appVersionBadge" class="ver-badge">v2.9</span>
+            <span class="copy-text">&copy; 2026 Min Khant Dev</span>
+        </footer>
+    </div>
+
+    <!-- Confirm Modal -->
+    <div id="confirmModal" class="modal-overlay hidden">
+        <div class="modal-card">
+            <div class="modal-title">Confirm</div>
+            <div id="confirmMsg" class="modal-msg"></div>
+            <div class="modal-actions">
+                <button id="btnConfirmCancel" class="btn-secondary">Cancel</button>
+                <button id="btnConfirmOk" class="btn-danger">Delete</button>
             </div>
         </div>
     </div>
 
-    <!-- APP VERSION & COPYRIGHT FOOTER -->
-    <div class="app-footer">
-        <span id="appVersionBadge">v2.0</span>
-        <span>&copy; 2026 Min Khant Dev</span>
-    </div>
-
-    <!-- CONFIRM DELETE MODAL -->
-    <div id="confirmModal" class="confirm-overlay hidden">
-        <div class="confirm-box">
-            <div class="confirm-title">Are you sure?</div>
-            <div id="confirmMsg" class="confirm-msg">Do you want to delete this item?</div>
-            <div class="confirm-actions">
-                <button id="btnConfirmCancel" class="btn-flat">Cancel</button>
-                <button id="btnConfirmOk" class="btn-confirm-del">Delete</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- UPDATE MODAL -->
-    <div id="updateModal" class="confirm-overlay hidden">
-        <div class="confirm-box">
-            <div id="updTitle" class="confirm-title">Check for Updates</div>
-            <div id="updMsg" class="confirm-msg">Checking latest version...</div>
-            <div class="confirm-actions">
-                <button id="btnUpdClose" class="btn-flat">Close</button>
-                <button id="btnUpdDownload" class="btn-upd-go hidden">Update Now</button>
+    <!-- Update / Alert Modal -->
+    <div id="updateModal" class="modal-overlay hidden">
+        <div class="modal-card">
+            <div id="updTitle" class="modal-title">Update</div>
+            <div id="updMsg" class="modal-msg"></div>
+            <div class="modal-actions">
+                <a id="btnUpdDownload" href="#" class="btn-primary hidden">Download</a>
+                <button id="btnUpdClose" class="btn-secondary full">Close</button>
             </div>
         </div>
     </div>
