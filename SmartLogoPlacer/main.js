@@ -511,12 +511,7 @@
                 var checkImg = new Image();
                 checkImg.onload = function() {
                     if (checkImg.naturalWidth > 1000 || checkImg.naturalHeight > 1000) {
-                        if (updateModal && updTitle && updMsg) {
-                            updTitle.textContent = "Image Too Large";
-                            updMsg.textContent = "Logo size (" + checkImg.naturalWidth + "x" + checkImg.naturalHeight + "px) exceeds 1000px limit. Please use a PNG 1000px or smaller.";
-                            if (btnUpdDownload) btnUpdDownload.classList.add("hidden");
-                            updateModal.classList.remove("hidden");
-                        }
+                        showAlertModal("Image Too Large", "Logo size (" + checkImg.naturalWidth + "x" + checkImg.naturalHeight + "px) exceeds 1000px limit. Please use a PNG 1000px or smaller.");
                         return;
                     }
                     var startAsWm = (activeCategory === "Watermark");
@@ -706,11 +701,32 @@
         return String(str || "").replace(/\\/g, "/").replace(/"/g, '\\"');
     }
 
+    function showAlertModal(title, msg) {
+        if (updateModal && updTitle && updMsg) {
+            updTitle.textContent = title;
+            updMsg.textContent = msg;
+            if (btnUpdDownload) btnUpdDownload.classList.add("hidden");
+            updateModal.classList.remove("hidden");
+        }
+    }
+
     function placeLogoNow(logo) {
+        if (!csInterface || typeof csInterface.evalScript !== "function") {
+            showAlertModal("CEP Error", "CSInterface is not ready.");
+            return;
+        }
+
         if (logo.mode === "tiled") {
-            var sizeScript = '(function(){ if(!app.documents.length) return "NO_DOC"; var u=app.preferences.rulerUnits; app.preferences.rulerUnits=Units.PIXELS; var r=Math.round(app.activeDocument.width.as("px"))+","+Math.round(app.activeDocument.height.as("px")); app.preferences.rulerUnits=u; return r; })();';
+            var sizeScript = '(function(){ try{ if(!app.documents.length) return "NO_DOC"; var u=app.preferences.rulerUnits; app.preferences.rulerUnits=Units.PIXELS; var r=Math.round(app.activeDocument.width.as("px"))+","+Math.round(app.activeDocument.height.as("px")); app.preferences.rulerUnits=u; return r; }catch(e){ return "ERR:"+e.message; } })();';
             csInterface.evalScript(sizeScript, function(res) {
-                if (!res || res === "NO_DOC" || res.indexOf(",") === -1) return;
+                if (!res || res === "NO_DOC") {
+                    showAlertModal("No Document", "Please open a photo in Photoshop first.");
+                    return;
+                }
+                if (res.indexOf(",") === -1) {
+                    showAlertModal("Photoshop Error", "Could not read document size: " + res);
+                    return;
+                }
                 var parts = res.split(",");
                 var docW = parseInt(parts[0], 10);
                 var docH = parseInt(parts[1], 10);
@@ -727,8 +743,14 @@
                     drawPresetOnContext(ctx, docW, docH, img, tempPreset);
 
                     var b64 = canvas.toDataURL("image/png").replace(/^data:image\/png;base64,/, "");
-                    var tempPng = path.join(os.tmpdir(), "slp_wm_" + new Date().getTime() + ".png");
-                    try { fs.writeFileSync(tempPng, toBufferFromBase64(b64)); } catch (e) { return; }
+                    ensureDir(DATA_ROOT);
+                    var tempPng = path.join(DATA_ROOT, "_tmp_wm_" + new Date().getTime() + ".png");
+                    try {
+                        fs.writeFileSync(tempPng, toBufferFromBase64(b64));
+                    } catch (e) {
+                        showAlertModal("Write Error", e.message);
+                        return;
+                    }
 
                     var opVal = (logo.opacity !== undefined) ? logo.opacity : 50;
                     if (opVal > 75) opVal = 75;
@@ -736,32 +758,30 @@
 
                     var jsxOverlay =
                         '(function(){' +
+                        'try{' +
                         'if(!app.documents.length) return "NO_DOC";' +
                         'var u=app.preferences.rulerUnits; app.preferences.rulerUnits=Units.PIXELS;' +
-                        'try{' +
                         'var doc=app.activeDocument; var docW=doc.width.as("px"); var docH=doc.height.as("px");' +
-                        'var f=new File("' + escJsxStr(tempPng) + '"); if(!f.exists) return "NO_FILE";' +
+                        'var f=new File("' + escJsxStr(tempPng) + '");' +
+                        'if(!f.exists) return "NO_FILE:" + f.fsName;' +
                         'var logoDoc=app.open(f);' +
-                        'logoDoc.activeLayer.duplicate(doc, ElementPlacement.PLACEATBEGINNING);' +
+                        'var dup=logoDoc.activeLayer.duplicate(doc, ElementPlacement.PLACEATBEGINNING);' +
                         'logoDoc.close(SaveOptions.DONOTSAVECHANGES);' +
-                        'app.activeDocument=doc;' +
-                        'var lyr=doc.layers[0]; doc.activeLayer=lyr;' +
-                        'lyr.name="' + escJsxStr("Watermark - " + logo.name) + '";' +
-                        'var b=lyr.bounds; var cw=b[2].as("px")-b[0].as("px"); var ch=b[3].as("px")-b[1].as("px");' +
-                        'if(cw>0 && ch>0){ lyr.resize((docW/cw)*100, (docH/ch)*100, AnchorPosition.MIDDLECENTER); }' +
-                        'b=lyr.bounds; lyr.translate(-b[0].as("px"), -b[1].as("px"));' +
-                        'lyr.opacity=' + opVal + ';' +
+                        'app.activeDocument=doc; doc.activeLayer=dup;' +
+                        'dup.name="' + escJsxStr("Watermark - " + logo.name) + '";' +
+                        'var b=dup.bounds; var cw=b[2].as("px")-b[0].as("px"); var ch=b[3].as("px")-b[1].as("px");' +
+                        'if(cw>0 && ch>0){ dup.resize((docW/cw)*100, (docH/ch)*100, AnchorPosition.MIDDLECENTER); }' +
+                        'b=dup.bounds; dup.translate(-b[0].as("px"), -b[1].as("px"));' +
+                        'dup.opacity=' + opVal + ';' +
+                        'app.preferences.rulerUnits=u;' +
                         'return "OK";' +
-                        '}catch(e){ return "ERR:" + e.message; } finally{ app.preferences.rulerUnits=u; }' +
+                        '}catch(e){ return "ERR:" + e.message; }' +
                         '})();';
 
                     csInterface.evalScript(jsxOverlay, function(r) {
                         try { fs.unlinkSync(tempPng); } catch (e) {}
-                        if (r && r.indexOf("ERR:") === 0 && updateModal && updTitle && updMsg) {
-                            updTitle.textContent = "Place Error";
-                            updMsg.textContent = r;
-                            if (btnUpdDownload) btnUpdDownload.classList.add("hidden");
-                            updateModal.classList.remove("hidden");
+                        if (r !== "OK") {
+                            showAlertModal("Place Failed", "Photoshop returned: " + (r || "Empty response"));
                         }
                     });
                 };
@@ -772,9 +792,18 @@
 
         // Single Logo Placement
         var b64Data = (logo.dataUrl || "").split(",")[1];
-        if (!b64Data) return;
-        var tempLogo = path.join(os.tmpdir(), "slp_logo_" + new Date().getTime() + ".png");
-        try { fs.writeFileSync(tempLogo, toBufferFromBase64(b64Data)); } catch (e) { return; }
+        if (!b64Data) {
+            showAlertModal("Logo Error", "Invalid PNG data in preset.");
+            return;
+        }
+        ensureDir(DATA_ROOT);
+        var tempLogo = path.join(DATA_ROOT, "_tmp_logo_" + new Date().getTime() + ".png");
+        try {
+            fs.writeFileSync(tempLogo, toBufferFromBase64(b64Data));
+        } catch (e) {
+            showAlertModal("Write Error", e.message);
+            return;
+        }
 
         var refSize = logo.refSize || 400;
         var refMargin = (logo.refMargin !== undefined) ? logo.refMargin : 100;
@@ -783,40 +812,38 @@
 
         var jsxSingle =
             '(function(){' +
+            'try{' +
             'if(!app.documents.length) return "NO_DOC";' +
             'var u=app.preferences.rulerUnits; app.preferences.rulerUnits=Units.PIXELS;' +
-            'try{' +
             'var doc=app.activeDocument; var docW=doc.width.as("px"); var docH=doc.height.as("px");' +
-            'var f=new File("' + escJsxStr(tempLogo) + '"); if(!f.exists) return "NO_FILE";' +
+            'var f=new File("' + escJsxStr(tempLogo) + '");' +
+            'if(!f.exists) return "NO_FILE:" + f.fsName;' +
             'var logoDoc=app.open(f);' +
-            'logoDoc.activeLayer.duplicate(doc, ElementPlacement.PLACEATBEGINNING);' +
+            'var dup=logoDoc.activeLayer.duplicate(doc, ElementPlacement.PLACEATBEGINNING);' +
             'logoDoc.close(SaveOptions.DONOTSAVECHANGES);' +
-            'app.activeDocument=doc;' +
-            'var lyr=doc.layers[0]; doc.activeLayer=lyr;' +
-            'lyr.name="' + escJsxStr(logo.name) + '";' +
-            'var b=lyr.bounds; var cw=b[2].as("px")-b[0].as("px"); var ch=b[3].as("px")-b[1].as("px");' +
+            'app.activeDocument=doc; doc.activeLayer=dup;' +
+            'dup.name="' + escJsxStr(logo.name) + '";' +
+            'var b=dup.bounds; var cw=b[2].as("px")-b[0].as("px"); var ch=b[3].as("px")-b[1].as("px");' +
             'var ratio=Math.sqrt(docW*docH)/Math.sqrt(4000*6000);' +
             'var targetMax=' + refSize + '*ratio; var targetMargin=' + refMargin + '*ratio;' +
             'var maxCur=Math.max(cw, ch);' +
-            'if(maxCur>0){ var pct=(targetMax/maxCur)*100; lyr.resize(pct, pct, AnchorPosition.MIDDLECENTER); }' +
-            'b=lyr.bounds; var lx=b[0].as("px"); var ly=b[1].as("px"); var lw=b[2].as("px")-lx; var lh=b[3].as("px")-ly;' +
+            'if(maxCur>0){ var pct=(targetMax/maxCur)*100; dup.resize(pct, pct, AnchorPosition.MIDDLECENTER); }' +
+            'b=dup.bounds; var lx=b[0].as("px"); var ly=b[1].as("px"); var lw=b[2].as("px")-lx; var lh=b[3].as("px")-ly;' +
             'var tx=targetMargin; var ty=targetMargin; var c="' + corner + '";' +
             'if(c==="TR"){ tx=docW-targetMargin-lw; ty=targetMargin; }' +
             'else if(c==="BL"){ tx=targetMargin; ty=docH-targetMargin-lh; }' +
             'else if(c==="BR"){ tx=docW-targetMargin-lw; ty=docH-targetMargin-lh; }' +
-            'lyr.translate(tx-lx, ty-ly);' +
-            'lyr.opacity=' + opSingle + ';' +
+            'dup.translate(tx-lx, ty-ly);' +
+            'dup.opacity=' + opSingle + ';' +
+            'app.preferences.rulerUnits=u;' +
             'return "OK";' +
-            '}catch(e){ return "ERR:" + e.message; } finally{ app.preferences.rulerUnits=u; }' +
+            '}catch(e){ return "ERR:" + e.message; }' +
             '})();';
 
         csInterface.evalScript(jsxSingle, function(r) {
             try { fs.unlinkSync(tempLogo); } catch (e) {}
-            if (r && r.indexOf("ERR:") === 0 && updateModal && updTitle && updMsg) {
-                updTitle.textContent = "Place Error";
-                updMsg.textContent = r;
-                if (btnUpdDownload) btnUpdDownload.classList.add("hidden");
-                updateModal.classList.remove("hidden");
+            if (r !== "OK") {
+                showAlertModal("Place Failed", "Photoshop returned: " + (r || "Empty response"));
             }
         });
     }
@@ -1002,8 +1029,8 @@
         });
     }
 
-    // AUTO-UPDATE (v2.11)
-    var APP_VERSION = "2.11";
+    // AUTO-UPDATE (v2.12)
+    var APP_VERSION = "2.12";
     var VERSION_JSON_URL = "https://minkhant1999dev.github.io/SmartLogoPlacer/version.json";
     var appVersionBadge = document.getElementById("appVersionBadge");
     if (appVersionBadge) appVersionBadge.textContent = "v" + APP_VERSION;
