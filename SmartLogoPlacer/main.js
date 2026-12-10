@@ -700,7 +700,7 @@
     }
 
     // ==========================================
-    // DIRECT PHOTOSHOP PLACEMENT (NO JSX FILE DEPENDENCY)
+    // DIRECT PHOTOSHOP PLACEMENT (APP.OPEN + DUPLICATE)
     // ==========================================
     function escJsxStr(str) {
         return String(str || "").replace(/\\/g, "/").replace(/"/g, '\\"');
@@ -736,24 +736,33 @@
 
                     var jsxOverlay =
                         '(function(){' +
-                        'if(!app.documents.length) return;' +
+                        'if(!app.documents.length) return "NO_DOC";' +
                         'var u=app.preferences.rulerUnits; app.preferences.rulerUnits=Units.PIXELS;' +
                         'try{' +
                         'var doc=app.activeDocument; var docW=doc.width.as("px"); var docH=doc.height.as("px");' +
-                        'var f=new File("' + escJsxStr(tempPng) + '"); if(!f.exists) return;' +
-                        'var desc=new ActionDescriptor(); desc.putPath(charIDToTypeID("null"), f);' +
-                        'desc.putEnumerated(charIDToTypeID("FTcs"), charIDToTypeID("QCSt"), charIDToTypeID("Qcsa"));' +
-                        'executeAction(charIDToTypeID("Plc "), desc, DialogModes.NO);' +
-                        'var lyr=doc.activeLayer; lyr.name="' + escJsxStr("Watermark - " + logo.name) + '";' +
+                        'var f=new File("' + escJsxStr(tempPng) + '"); if(!f.exists) return "NO_FILE";' +
+                        'var logoDoc=app.open(f);' +
+                        'logoDoc.activeLayer.duplicate(doc, ElementPlacement.PLACEATBEGINNING);' +
+                        'logoDoc.close(SaveOptions.DONOTSAVECHANGES);' +
+                        'app.activeDocument=doc;' +
+                        'var lyr=doc.layers[0]; doc.activeLayer=lyr;' +
+                        'lyr.name="' + escJsxStr("Watermark - " + logo.name) + '";' +
                         'var b=lyr.bounds; var cw=b[2].as("px")-b[0].as("px"); var ch=b[3].as("px")-b[1].as("px");' +
                         'if(cw>0 && ch>0){ lyr.resize((docW/cw)*100, (docH/ch)*100, AnchorPosition.MIDDLECENTER); }' +
                         'b=lyr.bounds; lyr.translate(-b[0].as("px"), -b[1].as("px"));' +
                         'lyr.opacity=' + opVal + ';' +
-                        '}catch(e){} finally{ app.preferences.rulerUnits=u; }' +
+                        'return "OK";' +
+                        '}catch(e){ return "ERR:" + e.message; } finally{ app.preferences.rulerUnits=u; }' +
                         '})();';
 
-                    csInterface.evalScript(jsxOverlay, function() {
+                    csInterface.evalScript(jsxOverlay, function(r) {
                         try { fs.unlinkSync(tempPng); } catch (e) {}
+                        if (r && r.indexOf("ERR:") === 0 && updateModal && updTitle && updMsg) {
+                            updTitle.textContent = "Place Error";
+                            updMsg.textContent = r;
+                            if (btnUpdDownload) btnUpdDownload.classList.add("hidden");
+                            updateModal.classList.remove("hidden");
+                        }
                     });
                 };
                 img.src = logo.dataUrl;
@@ -774,15 +783,17 @@
 
         var jsxSingle =
             '(function(){' +
-            'if(!app.documents.length) return;' +
+            'if(!app.documents.length) return "NO_DOC";' +
             'var u=app.preferences.rulerUnits; app.preferences.rulerUnits=Units.PIXELS;' +
             'try{' +
             'var doc=app.activeDocument; var docW=doc.width.as("px"); var docH=doc.height.as("px");' +
-            'var f=new File("' + escJsxStr(tempLogo) + '"); if(!f.exists) return;' +
-            'var desc=new ActionDescriptor(); desc.putPath(charIDToTypeID("null"), f);' +
-            'desc.putEnumerated(charIDToTypeID("FTcs"), charIDToTypeID("QCSt"), charIDToTypeID("Qcsa"));' +
-            'executeAction(charIDToTypeID("Plc "), desc, DialogModes.NO);' +
-            'var lyr=doc.activeLayer; lyr.name="' + escJsxStr(logo.name) + '";' +
+            'var f=new File("' + escJsxStr(tempLogo) + '"); if(!f.exists) return "NO_FILE";' +
+            'var logoDoc=app.open(f);' +
+            'logoDoc.activeLayer.duplicate(doc, ElementPlacement.PLACEATBEGINNING);' +
+            'logoDoc.close(SaveOptions.DONOTSAVECHANGES);' +
+            'app.activeDocument=doc;' +
+            'var lyr=doc.layers[0]; doc.activeLayer=lyr;' +
+            'lyr.name="' + escJsxStr(logo.name) + '";' +
             'var b=lyr.bounds; var cw=b[2].as("px")-b[0].as("px"); var ch=b[3].as("px")-b[1].as("px");' +
             'var ratio=Math.sqrt(docW*docH)/Math.sqrt(4000*6000);' +
             'var targetMax=' + refSize + '*ratio; var targetMargin=' + refMargin + '*ratio;' +
@@ -795,11 +806,18 @@
             'else if(c==="BR"){ tx=docW-targetMargin-lw; ty=docH-targetMargin-lh; }' +
             'lyr.translate(tx-lx, ty-ly);' +
             'lyr.opacity=' + opSingle + ';' +
-            '}catch(e){} finally{ app.preferences.rulerUnits=u; }' +
+            'return "OK";' +
+            '}catch(e){ return "ERR:" + e.message; } finally{ app.preferences.rulerUnits=u; }' +
             '})();';
 
-        csInterface.evalScript(jsxSingle, function() {
+        csInterface.evalScript(jsxSingle, function(r) {
             try { fs.unlinkSync(tempLogo); } catch (e) {}
+            if (r && r.indexOf("ERR:") === 0 && updateModal && updTitle && updMsg) {
+                updTitle.textContent = "Place Error";
+                updMsg.textContent = r;
+                if (btnUpdDownload) btnUpdDownload.classList.add("hidden");
+                updateModal.classList.remove("hidden");
+            }
         });
     }
 
