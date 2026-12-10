@@ -207,7 +207,10 @@
     var viewBatch = document.getElementById("viewBatch");
     var viewBatchPickLogo = document.getElementById("viewBatchPickLogo");
     var viewConfig = document.getElementById("viewConfig");
+    var viewSettings = document.getElementById("viewSettings");
 
+    var btnOpenSettings = document.getElementById("btnOpenSettings");
+    var btnCloseSettings = document.getElementById("btnCloseSettings");
     var btnExportPresets = document.getElementById("btnExportPresets");
     var btnImportPresets = document.getElementById("btnImportPresets");
     var importZipInput = document.getElementById("importZipInput");
@@ -263,86 +266,92 @@
     // ==========================================
     // EXPORT & IMPORT PRESETS (.ZIP - NO PASSWORD)
     // ==========================================
-    btnExportPresets.onclick = function() {
-        if (logos.length === 0) return;
-        var tempStage = path.join(os.tmpdir(), "StudioLogoExport_" + new Date().getTime());
-        ensureDir(tempStage);
-        try {
-            fs.writeFileSync(path.join(tempStage, "presets.json"), JSON.stringify(logos, null, 2), "utf8");
-        } catch (e) {
-            deleteFolderRecursive(tempStage);
-            return;
-        }
-
-        var safeStage = tempStage.replace(/'/g, "''");
-        var psScript =
-            "Add-Type -AssemblyName System.Windows.Forms; " +
-            "Add-Type -AssemblyName System.IO.Compression.FileSystem; " +
-            "$owner = New-Object System.Windows.Forms.Form; $owner.TopMost = $true; " +
-            "$dlg = New-Object System.Windows.Forms.SaveFileDialog; " +
-            "$dlg.Title = 'Export Studio Logo Presets (.zip)'; " +
-            "$dlg.Filter = 'ZIP Archive (*.zip)|*.zip'; " +
-            "$dlg.FileName = 'StudioLogo_Presets.zip'; " +
-            "if ($dlg.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK) { " +
-                "if (Test-Path -LiteralPath $dlg.FileName) { Remove-Item -LiteralPath $dlg.FileName -Force }; " +
-                "[System.IO.Compression.ZipFile]::CreateFromDirectory('" + safeStage + "', $dlg.FileName); " +
-            "} " +
-            "$owner.Dispose();";
-
-        exec('powershell -NoProfile -Sta -Command "' + psScript + '"', function() {
-            deleteFolderRecursive(tempStage);
-        });
-    };
-
-    btnImportPresets.onclick = function() {
-        importZipInput.click();
-    };
-
-    importZipInput.onchange = function(e) {
-        var file = e.target.files[0];
-        if (!file || !file.path) return;
-
-        var zipPath = file.path;
-        var tempExtract = path.join(os.tmpdir(), "StudioLogoImport_" + new Date().getTime());
-        ensureDir(tempExtract);
-
-        var safeZip = zipPath.replace(/'/g, "''");
-        var safeOut = tempExtract.replace(/'/g, "''");
-
-        var psScript =
-            "Add-Type -AssemblyName System.IO.Compression.FileSystem; " +
-            "[System.IO.Compression.ZipFile]::ExtractToDirectory('" + safeZip + "', '" + safeOut + "');";
-
-        exec('powershell -NoProfile -Sta -Command "' + psScript + '"', function(err) {
-            if (!err) {
-                try {
-                    var jsonPath = path.join(tempExtract, "presets.json");
-                    if (fs.existsSync(jsonPath)) {
-                        var imported = JSON.parse(fs.readFileSync(jsonPath, "utf8"));
-                        if (Array.isArray(imported) && imported.length > 0) {
-                            var existingIds = {};
-                            for (var i = 0; i < logos.length; i++) existingIds[logos[i].id] = true;
-                            for (var j = 0; j < imported.length; j++) {
-                                var item = imported[j];
-                                if (item && item.dataUrl && item.name) {
-                                    if (!item.id || existingIds[item.id]) {
-                                        item.id = String(new Date().getTime() + j);
-                                    }
-                                    logos.push(cloneLogo(item));
-                                    existingIds[item.id] = true;
-                                }
-                            }
-                            saveToStorage();
-                            renderLogoList();
-                        }
-                    }
-                } catch (parseErr) {}
+    if (btnExportPresets) {
+        btnExportPresets.onclick = function() {
+            if (logos.length === 0) return;
+            var tempStage = path.join(os.tmpdir(), "StudioLogoExport_" + new Date().getTime());
+            ensureDir(tempStage);
+            try {
+                fs.writeFileSync(path.join(tempStage, "presets.json"), JSON.stringify(logos, null, 2), "utf8");
+            } catch (e) {
+                deleteFolderRecursive(tempStage);
+                return;
             }
-            deleteFolderRecursive(tempExtract);
-        });
 
-        importZipInput.value = "";
-    };
+            var safeStage = tempStage.replace(/'/g, "''");
+            var psScript =
+                "Add-Type -AssemblyName System.Windows.Forms; " +
+                "Add-Type -AssemblyName System.IO.Compression.FileSystem; " +
+                "$owner = New-Object System.Windows.Forms.Form; $owner.TopMost = $true; " +
+                "$dlg = New-Object System.Windows.Forms.SaveFileDialog; " +
+                "$dlg.Title = 'Export Studio Logo Presets (.zip)'; " +
+                "$dlg.Filter = 'ZIP Archive (*.zip)|*.zip'; " +
+                "$dlg.FileName = 'StudioLogo_Presets.zip'; " +
+                "if ($dlg.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK) { " +
+                    "if (Test-Path -LiteralPath $dlg.FileName) { Remove-Item -LiteralPath $dlg.FileName -Force }; " +
+                    "[System.IO.Compression.ZipFile]::CreateFromDirectory('" + safeStage + "', $dlg.FileName); " +
+                "} " +
+                "$owner.Dispose();";
+
+            exec('powershell -NoProfile -Sta -Command "' + psScript + '"', function() {
+                deleteFolderRecursive(tempStage);
+            });
+        };
+    }
+
+    if (btnImportPresets) {
+        btnImportPresets.onclick = function() {
+            importZipInput.click();
+        };
+    }
+
+    if (importZipInput) {
+        importZipInput.onchange = function(e) {
+            var file = e.target.files[0];
+            if (!file || !file.path) return;
+
+            var zipPath = file.path;
+            var tempExtract = path.join(os.tmpdir(), "StudioLogoImport_" + new Date().getTime());
+            ensureDir(tempExtract);
+
+            var safeZip = zipPath.replace(/'/g, "''");
+            var safeOut = tempExtract.replace(/'/g, "''");
+
+            var psScript =
+                "Add-Type -AssemblyName System.IO.Compression.FileSystem; " +
+                "[System.IO.Compression.ZipFile]::ExtractToDirectory('" + safeZip + "', '" + safeOut + "');";
+
+            exec('powershell -NoProfile -Sta -Command "' + psScript + '"', function(err) {
+                if (!err) {
+                    try {
+                        var jsonPath = path.join(tempExtract, "presets.json");
+                        if (fs.existsSync(jsonPath)) {
+                            var imported = JSON.parse(fs.readFileSync(jsonPath, "utf8"));
+                            if (Array.isArray(imported) && imported.length > 0) {
+                                var existingIds = {};
+                                for (var i = 0; i < logos.length; i++) existingIds[logos[i].id] = true;
+                                for (var j = 0; j < imported.length; j++) {
+                                    var item = imported[j];
+                                    if (item && item.dataUrl && item.name) {
+                                        if (!item.id || existingIds[item.id]) {
+                                            item.id = String(new Date().getTime() + j);
+                                        }
+                                        logos.push(cloneLogo(item));
+                                        existingIds[item.id] = true;
+                                    }
+                                }
+                                saveToStorage();
+                                renderLogoList();
+                            }
+                        }
+                    } catch (parseErr) {}
+                }
+                deleteFolderRecursive(tempExtract);
+            });
+
+            importZipInput.value = "";
+        };
+    }
 
     function askConfirm(message, onYes) {
         confirmMsg.textContent = message;
@@ -369,8 +378,21 @@
         viewBatch.classList.add("hidden");
         viewBatchPickLogo.classList.add("hidden");
         viewConfig.classList.add("hidden");
+        if (viewSettings) viewSettings.classList.add("hidden");
         viewEl.classList.remove("hidden");
         mainTabBar.style.display = showTabs ? "flex" : "none";
+    }
+
+    if (btnOpenSettings) {
+        btnOpenSettings.onclick = function() {
+            showView(viewSettings, false);
+        };
+    }
+
+    if (btnCloseSettings) {
+        btnCloseSettings.onclick = function() {
+            tabPresets.click();
+        };
     }
 
     tabPresets.onclick = function() {
@@ -534,7 +556,7 @@
     }
 
     // ==========================================
-    // SHARED RENDER ENGINE (AUTO FULL-CANVAS WATERMARK)
+    // SHARED RENDER ENGINE
     // ==========================================
     function drawPresetOnContext(ctx, docW, docH, logoImg, preset) {
         var refScaleBase = Math.sqrt(4000 * 6000);
@@ -952,7 +974,7 @@
     }
 
     // ==========================================
-    // SILENT BATCH PROCESSING (BROWSE OR DRAG & DROP)
+    // SILENT BATCH PROCESSING
     // ==========================================
     function getNextBatchFolder() {
         ensureDir(BATCH_ROOT);
@@ -1061,10 +1083,7 @@
     }
 
     if (dropZone && batchFileInput) {
-        dropZone.onclick = function() {
-            batchFileInput.click();
-        };
-
+        dropZone.onclick = function() { batchFileInput.click(); };
         batchFileInput.onchange = function(e) {
             if (e.target.files && e.target.files.length > 0) {
                 handleSelectedFiles(e.target.files);
@@ -1285,9 +1304,9 @@
     }
 
     // ==========================================
-    // SILENT AUTO-UPDATE (POWERSHELL HOT-PATCH)
+    // SILENT AUTO-UPDATE (POWERSHELL + LOOP GUARD)
     // ==========================================
-    var APP_VERSION = "2.5";
+    var APP_VERSION = "2.9";
     var VERSION_JSON_URL = "https://minkhant1999dev.github.io/SmartLogoPlacer/version.json";
 
     var appVersionBadge = document.getElementById("appVersionBadge");
@@ -1351,8 +1370,11 @@
                 try {
                     for (var i = 0; i < files.length; i++) {
                         var fName = files[i];
-                        fs.writeFileSync(path.join(EXT_ROOT, fName), downloaded[fName], "utf8");
+                        var destPath = path.join(EXT_ROOT, fName);
+                        ensureDir(path.dirname(destPath));
+                        fs.writeFileSync(destPath, downloaded[fName], "utf8");
                     }
+                    try { sessionStorage.setItem("slp_last_patched_ver", String(info.version)); } catch (se) {}
                     window.location.reload(true);
                 } catch (writeErr) {
                     if (isManual && updTitle && updMsg) {
@@ -1401,7 +1423,13 @@
             }
             try {
                 var info = JSON.parse(text);
+                var lastPatched = "";
+                try { lastPatched = sessionStorage.getItem("slp_last_patched_ver") || ""; } catch (se) {}
+
                 if (info && info.version && isNewerVersion(info.version, APP_VERSION)) {
+                    if (!isManual && lastPatched === String(info.version)) {
+                        return;
+                    }
                     if (isManual && updTitle && updMsg) {
                         updTitle.textContent = "Updating to v" + info.version + "...";
                         updMsg.textContent = "Applying updates automatically...";
