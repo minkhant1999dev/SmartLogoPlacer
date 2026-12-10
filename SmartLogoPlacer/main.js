@@ -301,7 +301,7 @@
 
     if (btnImportPresets) {
         btnImportPresets.onclick = function() {
-            importZipInput.click();
+            if (importZipInput) importZipInput.click();
         };
     }
 
@@ -354,33 +354,38 @@
     }
 
     function askConfirm(message, onYes) {
+        if (!confirmModal || !confirmMsg) return;
         confirmMsg.textContent = message;
         pendingConfirmAction = onYes;
         confirmModal.classList.remove("hidden");
     }
 
-    btnConfirmCancel.onclick = function() {
-        confirmModal.classList.add("hidden");
-        pendingConfirmAction = null;
-    };
-
-    btnConfirmOk.onclick = function() {
-        confirmModal.classList.add("hidden");
-        if (typeof pendingConfirmAction === "function") {
-            var fn = pendingConfirmAction;
+    if (btnConfirmCancel) {
+        btnConfirmCancel.onclick = function() {
+            confirmModal.classList.add("hidden");
             pendingConfirmAction = null;
-            fn();
-        }
-    };
+        };
+    }
+
+    if (btnConfirmOk) {
+        btnConfirmOk.onclick = function() {
+            confirmModal.classList.add("hidden");
+            if (typeof pendingConfirmAction === "function") {
+                var fn = pendingConfirmAction;
+                pendingConfirmAction = null;
+                fn();
+            }
+        };
+    }
 
     function showView(viewEl, showTabs) {
-        viewLibrary.classList.add("hidden");
-        viewBatch.classList.add("hidden");
-        viewBatchPickLogo.classList.add("hidden");
-        viewConfig.classList.add("hidden");
+        if (viewLibrary) viewLibrary.classList.add("hidden");
+        if (viewBatch) viewBatch.classList.add("hidden");
+        if (viewBatchPickLogo) viewBatchPickLogo.classList.add("hidden");
+        if (viewConfig) viewConfig.classList.add("hidden");
         if (viewSettings) viewSettings.classList.add("hidden");
-        viewEl.classList.remove("hidden");
-        mainTabBar.style.display = showTabs ? "flex" : "none";
+        if (viewEl) viewEl.classList.remove("hidden");
+        if (mainTabBar) mainTabBar.style.display = showTabs ? "flex" : "none";
     }
 
     if (btnOpenSettings) {
@@ -391,30 +396,34 @@
 
     if (btnCloseSettings) {
         btnCloseSettings.onclick = function() {
-            tabPresets.click();
+            if (tabPresets) tabPresets.click();
         };
     }
 
-    tabPresets.onclick = function() {
-        tabPresets.classList.add("active");
-        tabBatch.classList.remove("active");
-        showView(viewLibrary, true);
-    };
+    if (tabPresets) {
+        tabPresets.onclick = function() {
+            tabPresets.classList.add("active");
+            if (tabBatch) tabBatch.classList.remove("active");
+            showView(viewLibrary, true);
+        };
+    }
 
-    tabBatch.onclick = function() {
-        tabBatch.classList.add("active");
-        tabPresets.classList.remove("active");
-        var isBusy = false;
-        for (var i = 0; i < batches.length; i++) {
-            if (batches[i].status === "copying" || batches[i].status === "running") {
-                isBusy = true;
-                break;
+    if (tabBatch) {
+        tabBatch.onclick = function() {
+            tabBatch.classList.add("active");
+            if (tabPresets) tabPresets.classList.remove("active");
+            var isBusy = false;
+            for (var i = 0; i < batches.length; i++) {
+                if (batches[i].status === "copying" || batches[i].status === "running") {
+                    isBusy = true;
+                    break;
+                }
             }
-        }
-        if (!isBusy) loadBatchesFromDisk();
-        showView(viewBatch, true);
-        renderBatchList();
-    };
+            if (!isBusy) loadBatchesFromDisk();
+            showView(viewBatch, true);
+            renderBatchList();
+        };
+    }
 
     var catPills = document.querySelectorAll(".cat-pill");
     for (var cp = 0; cp < catPills.length; cp++) {
@@ -466,6 +475,7 @@
     }
 
     function renderLogoList() {
+        if (!logoList) return;
         logoList.innerHTML = "";
         var filtered = [];
         for (var f = 0; f < logos.length; f++) {
@@ -629,58 +639,60 @@
     // ==========================================
     // CONFIG PANEL LOGIC (MAX 1000PX CHECK)
     // ==========================================
-    btnAddLogo.onclick = function() { fileInput.click(); };
+    if (btnAddLogo && fileInput) {
+        btnAddLogo.onclick = function() { fileInput.click(); };
 
-    fileInput.onchange = function(e) {
-        var file = e.target.files[0];
-        if (!file) return;
+        fileInput.onchange = function(e) {
+            var file = e.target.files[0];
+            if (!file) return;
 
-        if (file.type !== "image/png" && file.name.toLowerCase().indexOf(".png") === -1) {
-            fileInput.value = "";
-            return;
-        }
+            if (file.type !== "image/png" && file.name.toLowerCase().indexOf(".png") === -1) {
+                fileInput.value = "";
+                return;
+            }
 
-        var reader = new FileReader();
-        reader.onload = function(ev) {
-            var dataUrl = ev.target.result;
-            var checkImg = new Image();
-            checkImg.onload = function() {
-                if (checkImg.naturalWidth > 1000 || checkImg.naturalHeight > 1000) {
-                    if (updateModal && updTitle && updMsg) {
-                        updTitle.textContent = "Image Too Large";
-                        updMsg.textContent = "Logo size (" + checkImg.naturalWidth + "x" + checkImg.naturalHeight + "px) exceeds 1000px limit. Please use a PNG 1000px or smaller.";
-                        if (btnUpdDownload) btnUpdDownload.classList.add("hidden");
-                        updateModal.classList.remove("hidden");
+            var reader = new FileReader();
+            reader.onload = function(ev) {
+                var dataUrl = ev.target.result;
+                var checkImg = new Image();
+                checkImg.onload = function() {
+                    if (checkImg.naturalWidth > 1000 || checkImg.naturalHeight > 1000) {
+                        if (updateModal && updTitle && updMsg) {
+                            updTitle.textContent = "Image Too Large";
+                            updMsg.textContent = "Logo size (" + checkImg.naturalWidth + "x" + checkImg.naturalHeight + "px) exceeds 1000px limit. Please use a PNG 1000px or smaller.";
+                            if (btnUpdDownload) btnUpdDownload.classList.add("hidden");
+                            updateModal.classList.remove("hidden");
+                        }
+                        return;
                     }
-                    return;
-                }
 
-                var startAsWm = (activeCategory === "Watermark");
-                currentEditLogo = {
-                    id: String(new Date().getTime()),
-                    name: file.name.replace(/\.png$/i, ""),
-                    dataUrl: dataUrl,
-                    mode: startAsWm ? "tiled" : "single",
-                    category: (activeCategory !== "All") ? activeCategory : "Studio",
-                    refSize: 400,
-                    refMargin: 100,
-                    corner: "TR",
-                    opacity: startAsWm ? 50 : 100,
-                    wmSize: 500,
-                    wmSpace: 300,
-                    wmRot: -35,
-                    isNew: true
+                    var startAsWm = (activeCategory === "Watermark");
+                    currentEditLogo = {
+                        id: String(new Date().getTime()),
+                        name: file.name.replace(/\.png$/i, ""),
+                        dataUrl: dataUrl,
+                        mode: startAsWm ? "tiled" : "single",
+                        category: (activeCategory !== "All") ? activeCategory : "Studio",
+                        refSize: 400,
+                        refMargin: 100,
+                        corner: "TR",
+                        opacity: startAsWm ? 50 : 100,
+                        wmSize: 500,
+                        wmSpace: 300,
+                        wmRot: -35,
+                        isNew: true
+                    };
+                    openConfigPanel(currentEditLogo);
                 };
-                openConfigPanel(currentEditLogo);
+                checkImg.src = dataUrl;
             };
-            checkImg.src = dataUrl;
+            reader.readAsDataURL(file);
+            fileInput.value = "";
         };
-        reader.readAsDataURL(file);
-        fileInput.value = "";
-    };
+    }
 
     function applyOpacityLimitsForMode(resetToDefault) {
-        if (!currentEditLogo) return;
+        if (!currentEditLogo || !sliderOpacity) return;
         if (currentEditLogo.mode === "tiled") {
             sliderOpacity.min = 10;
             sliderOpacity.max = 75;
@@ -702,14 +714,15 @@
 
     function openConfigPanel(logo) {
         currentEditLogo = logo;
-        document.getElementById("configTitle").textContent = logo.name;
-        btnDeleteLogo.style.display = logo.isNew ? "none" : "block";
+        var cfgTitle = document.getElementById("configTitle");
+        if (cfgTitle) cfgTitle.textContent = logo.name;
+        if (btnDeleteLogo) btnDeleteLogo.style.display = logo.isNew ? "none" : "block";
 
-        sliderSize.value = logo.refSize;
-        sliderMargin.value = logo.refMargin;
-        sliderWmSize.value = logo.wmSize;
-        sliderWmSpace.value = logo.wmSpace;
-        sliderWmRot.value = logo.wmRot;
+        if (sliderSize) sliderSize.value = logo.refSize;
+        if (sliderMargin) sliderMargin.value = logo.refMargin;
+        if (sliderWmSize) sliderWmSize.value = logo.wmSize;
+        if (sliderWmSpace) sliderWmSpace.value = logo.wmSpace;
+        if (sliderWmRot) sliderWmRot.value = logo.wmRot;
 
         applyOpacityLimitsForMode(false);
         updateConfigCategoryButtons();
@@ -746,50 +759,56 @@
 
     function updateModeUI() {
         if (currentEditLogo.mode === "tiled") {
-            btnModeTiled.classList.add("active");
-            btnModeSingle.classList.remove("active");
-            singleControls.classList.add("hidden");
-            tiledControls.classList.remove("hidden");
+            if (btnModeTiled) btnModeTiled.classList.add("active");
+            if (btnModeSingle) btnModeSingle.classList.remove("active");
+            if (singleControls) singleControls.classList.add("hidden");
+            if (tiledControls) tiledControls.classList.remove("hidden");
         } else {
-            btnModeSingle.classList.add("active");
-            btnModeTiled.classList.remove("active");
-            tiledControls.classList.add("hidden");
-            singleControls.classList.remove("hidden");
+            if (btnModeSingle) btnModeSingle.classList.add("active");
+            if (btnModeTiled) btnModeTiled.classList.remove("active");
+            if (tiledControls) tiledControls.classList.add("hidden");
+            if (singleControls) singleControls.classList.remove("hidden");
         }
     }
 
-    btnModeSingle.onclick = function() {
-        if (!currentEditLogo) return;
-        currentEditLogo.mode = "single";
-        if (currentEditLogo.category === "Watermark") {
-            currentEditLogo.category = "Studio";
+    if (btnModeSingle) {
+        btnModeSingle.onclick = function() {
+            if (!currentEditLogo) return;
+            currentEditLogo.mode = "single";
+            if (currentEditLogo.category === "Watermark") {
+                currentEditLogo.category = "Studio";
+                updateConfigCategoryButtons();
+            }
+            applyOpacityLimitsForMode(true);
+            updateModeUI();
+            updatePreviewCanvas();
+        };
+    }
+
+    if (btnModeTiled) {
+        btnModeTiled.onclick = function() {
+            if (!currentEditLogo) return;
+            currentEditLogo.mode = "tiled";
+            currentEditLogo.category = "Watermark";
             updateConfigCategoryButtons();
-        }
-        applyOpacityLimitsForMode(true);
-        updateModeUI();
-        updatePreviewCanvas();
-    };
+            applyOpacityLimitsForMode(true);
+            updateModeUI();
+            updatePreviewCanvas();
+        };
+    }
 
-    btnModeTiled.onclick = function() {
-        if (!currentEditLogo) return;
-        currentEditLogo.mode = "tiled";
-        currentEditLogo.category = "Watermark";
-        updateConfigCategoryButtons();
-        applyOpacityLimitsForMode(true);
-        updateModeUI();
-        updatePreviewCanvas();
-    };
-
-    btnDefaultVal.onclick = function() {
-        sliderSize.value = 400;
-        sliderMargin.value = 100;
-        sliderOpacity.value = 100;
-        if (currentEditLogo) {
-            currentEditLogo.corner = "TR";
-            updateCornerButtons();
-        }
-        updatePreviewCanvas();
-    };
+    if (btnDefaultVal) {
+        btnDefaultVal.onclick = function() {
+            if (sliderSize) sliderSize.value = 400;
+            if (sliderMargin) sliderMargin.value = 100;
+            if (sliderOpacity) sliderOpacity.value = 100;
+            if (currentEditLogo) {
+                currentEditLogo.corner = "TR";
+                updateCornerButtons();
+            }
+            updatePreviewCanvas();
+        };
+    }
 
     function updateCornerButtons() {
         var btns = document.querySelectorAll(".pos-btn");
@@ -814,33 +833,39 @@
         })(posBtns[p]);
     }
 
-    btnOrientV.onclick = function() {
-        btnOrientV.classList.add("active");
-        btnOrientH.classList.remove("active");
-        previewCanvas.width = 88;
-        previewCanvas.height = 132;
-        updatePreviewCanvas();
-    };
+    if (btnOrientV) {
+        btnOrientV.onclick = function() {
+            btnOrientV.classList.add("active");
+            if (btnOrientH) btnOrientH.classList.remove("active");
+            if (previewCanvas) { previewCanvas.width = 88; previewCanvas.height = 132; }
+            updatePreviewCanvas();
+        };
+    }
 
-    btnOrientH.onclick = function() {
-        btnOrientH.classList.add("active");
-        btnOrientV.classList.remove("active");
-        previewCanvas.width = 132;
-        previewCanvas.height = 88;
-        updatePreviewCanvas();
-    };
+    if (btnOrientH) {
+        btnOrientH.onclick = function() {
+            btnOrientH.classList.add("active");
+            if (btnOrientV) btnOrientV.classList.remove("active");
+            if (previewCanvas) { previewCanvas.width = 132; previewCanvas.height = 88; }
+            updatePreviewCanvas();
+        };
+    }
 
-    btnBgDark.onclick = function() {
-        btnBgDark.classList.add("active");
-        btnBgLight.classList.remove("active");
-        previewCanvas.classList.remove("bg-white");
-    };
+    if (btnBgDark) {
+        btnBgDark.onclick = function() {
+            btnBgDark.classList.add("active");
+            if (btnBgLight) btnBgLight.classList.remove("active");
+            if (previewCanvas) previewCanvas.classList.remove("bg-white");
+        };
+    }
 
-    btnBgLight.onclick = function() {
-        btnBgLight.classList.add("active");
-        btnBgDark.classList.remove("active");
-        previewCanvas.classList.add("bg-white");
-    };
+    if (btnBgLight) {
+        btnBgLight.onclick = function() {
+            btnBgLight.classList.add("active");
+            if (btnBgDark) btnBgDark.classList.remove("active");
+            if (previewCanvas) previewCanvas.classList.add("bg-white");
+        };
+    }
 
     function syncSlidersToEditObj() {
         if (!currentEditLogo) return;
@@ -857,17 +882,17 @@
         }
         currentEditLogo.opacity = op;
 
-        valSize.textContent = currentEditLogo.refSize;
-        valMargin.textContent = currentEditLogo.refMargin;
-        valWmSize.textContent = currentEditLogo.wmSize;
-        valWmSpace.textContent = currentEditLogo.wmSpace;
-        valWmRot.textContent = currentEditLogo.wmRot;
-        valOpacity.textContent = currentEditLogo.opacity;
+        if (valSize) valSize.textContent = currentEditLogo.refSize;
+        if (valMargin) valMargin.textContent = currentEditLogo.refMargin;
+        if (valWmSize) valWmSize.textContent = currentEditLogo.wmSize;
+        if (valWmSpace) valWmSpace.textContent = currentEditLogo.wmSpace;
+        if (valWmRot) valWmRot.textContent = currentEditLogo.wmRot;
+        if (valOpacity) valOpacity.textContent = currentEditLogo.opacity;
     }
 
     function updatePreviewCanvas() {
         syncSlidersToEditObj();
-        if (!currentEditLogo || !previewImgObj || !previewImgObj.complete) return;
+        if (!currentEditLogo || !previewImgObj || !previewImgObj.complete || !previewCanvas) return;
 
         var w = previewCanvas.width;
         var h = previewCanvas.height;
@@ -876,43 +901,47 @@
         drawPresetOnContext(ctx, w, h, previewImgObj, currentEditLogo);
     }
 
-    sliderSize.oninput = updatePreviewCanvas;
-    sliderMargin.oninput = updatePreviewCanvas;
-    sliderWmSize.oninput = updatePreviewCanvas;
-    sliderWmSpace.oninput = updatePreviewCanvas;
-    sliderWmRot.oninput = updatePreviewCanvas;
-    sliderOpacity.oninput = updatePreviewCanvas;
+    if (sliderSize) sliderSize.oninput = updatePreviewCanvas;
+    if (sliderMargin) sliderMargin.oninput = updatePreviewCanvas;
+    if (sliderWmSize) sliderWmSize.oninput = updatePreviewCanvas;
+    if (sliderWmSpace) sliderWmSpace.oninput = updatePreviewCanvas;
+    if (sliderWmRot) sliderWmRot.oninput = updatePreviewCanvas;
+    if (sliderOpacity) sliderOpacity.oninput = updatePreviewCanvas;
 
-    btnCloseConfig.onclick = function() { tabPresets.click(); };
-    btnCancelConfig.onclick = function() { tabPresets.click(); };
+    if (btnCloseConfig) btnCloseConfig.onclick = function() { tabPresets.click(); };
+    if (btnCancelConfig) btnCancelConfig.onclick = function() { tabPresets.click(); };
 
-    btnSavePreset.onclick = function() {
-        syncSlidersToEditObj();
-        if (currentEditLogo.mode === "tiled") {
-            currentEditLogo.category = "Watermark";
-        }
-        if (currentEditLogo.isNew) {
-            delete currentEditLogo.isNew;
-            logos.push(currentEditLogo);
-        } else {
-            for (var i = 0; i < logos.length; i++) {
-                if (logos[i].id === currentEditLogo.id) {
-                    logos[i] = currentEditLogo;
-                    break;
+    if (btnSavePreset) {
+        btnSavePreset.onclick = function() {
+            syncSlidersToEditObj();
+            if (currentEditLogo.mode === "tiled") {
+                currentEditLogo.category = "Watermark";
+            }
+            if (currentEditLogo.isNew) {
+                delete currentEditLogo.isNew;
+                logos.push(currentEditLogo);
+            } else {
+                for (var i = 0; i < logos.length; i++) {
+                    if (logos[i].id === currentEditLogo.id) {
+                        logos[i] = currentEditLogo;
+                        break;
+                    }
                 }
             }
-        }
-        saveToStorage();
-        renderLogoList();
-        tabPresets.click();
-    };
-
-    btnDeleteLogo.onclick = function() {
-        askConfirm('Delete logo preset "' + currentEditLogo.name + '"?', function() {
-            deleteLogoById(currentEditLogo.id);
+            saveToStorage();
+            renderLogoList();
             tabPresets.click();
-        });
-    };
+        };
+    }
+
+    if (btnDeleteLogo) {
+        btnDeleteLogo.onclick = function() {
+            askConfirm('Delete logo preset "' + currentEditLogo.name + '"?', function() {
+                deleteLogoById(currentEditLogo.id);
+                tabPresets.click();
+            });
+        };
+    }
 
     // ==========================================
     // SINGLE PHOTO PLACEMENT IN PHOTOSHOP
@@ -1125,6 +1154,7 @@
     }
 
     function renderBatchList() {
+        if (!batchList) return;
         batchList.innerHTML = "";
         if (batches.length === 0) {
             batchList.innerHTML = '<div class="empty-msg">No batch folders yet.<br>Click above to browse or drop photos.</div>';
@@ -1193,8 +1223,8 @@
     }
 
     function openBatchLogoPicker(batch) {
-        if (logos.length === 0) return;
-        pickLogoTitle.textContent = "Logo for " + batch.name;
+        if (logos.length === 0 || !pickLogoList) return;
+        if (pickLogoTitle) pickLogoTitle.textContent = "Logo for " + batch.name;
         pickLogoList.innerHTML = "";
 
         for (var i = 0; i < logos.length; i++) {
@@ -1221,8 +1251,8 @@
         showView(viewBatchPickLogo, false);
     }
 
-    btnClosePick.onclick = function() { tabBatch.click(); };
-    btnCancelPick.onclick = function() { tabBatch.click(); };
+    if (btnClosePick) btnClosePick.onclick = function() { tabBatch.click(); };
+    if (btnCancelPick) btnCancelPick.onclick = function() { tabBatch.click(); };
 
     function runHiddenBatchWithLogo(batch, logo) {
         batch.status = "running";
@@ -1306,7 +1336,7 @@
     // ==========================================
     // SILENT AUTO-UPDATE (POWERSHELL + LOOP GUARD)
     // ==========================================
-    var APP_VERSION = "2.9";
+    var APP_VERSION = "2.10";
     var VERSION_JSON_URL = "https://minkhant1999dev.github.io/SmartLogoPlacer/version.json";
 
     var appVersionBadge = document.getElementById("appVersionBadge");
