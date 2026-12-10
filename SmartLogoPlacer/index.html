@@ -7,7 +7,6 @@
 </head>
 <body>
     <div class="app-shell">
-        <!-- Header -->
         <header class="app-header">
             <div class="brand-title">SMART <span>LOGO</span></div>
             <div class="header-actions">
@@ -20,13 +19,11 @@
             <input type="file" id="importZipInput" accept=".zip" class="hidden">
         </header>
 
-        <!-- Main Tabs -->
         <div id="mainTabBar" class="tab-bar">
             <button id="tabPresets" class="tab-btn active">Presets</button>
             <button id="tabBatch" class="tab-btn">Batch Folder</button>
         </div>
 
-        <!-- View 1: Presets Library -->
         <div id="viewLibrary" class="view">
             <div class="cat-bar">
                 <button class="cat-pill active" data-cat="All">All</button>
@@ -38,7 +35,6 @@
             <div id="logoList" class="list-box"></div>
         </div>
 
-        <!-- View 2: Batch Folder -->
         <div id="viewBatch" class="view hidden">
             <div id="dropZone" class="drop-zone">
                 <div class="drop-title">+ Browse or Drop Photos</div>
@@ -48,7 +44,6 @@
             <div id="batchList" class="list-box"></div>
         </div>
 
-        <!-- View 3: Pick Logo for Batch -->
         <div id="viewBatchPickLogo" class="view hidden">
             <div class="sub-header">
                 <span id="pickLogoTitle" class="sub-title">Select Logo</span>
@@ -60,7 +55,6 @@
             </div>
         </div>
 
-        <!-- View 4: Config Preset -->
         <div id="viewConfig" class="view hidden">
             <div class="sub-header">
                 <span id="configTitle" class="sub-title">Preset</span>
@@ -145,7 +139,6 @@
             </div>
         </div>
 
-        <!-- View 5: Settings Page -->
         <div id="viewSettings" class="view hidden">
             <div class="sub-header">
                 <span class="sub-title">Settings</span>
@@ -170,14 +163,12 @@
             </div>
         </div>
 
-        <!-- Footer -->
         <footer class="app-footer">
-            <span id="appVersionBadge" class="ver-badge">v2.9</span>
+            <span id="appVersionBadge" class="ver-badge">v2.10</span>
             <span class="copy-text">&copy; 2026 Min Khant Dev</span>
         </footer>
     </div>
 
-    <!-- Confirm Modal -->
     <div id="confirmModal" class="modal-overlay hidden">
         <div class="modal-card">
             <div class="modal-title">Confirm</div>
@@ -189,7 +180,6 @@
         </div>
     </div>
 
-    <!-- Update / Alert Modal -->
     <div id="updateModal" class="modal-overlay hidden">
         <div class="modal-card">
             <div id="updTitle" class="modal-title">Update</div>
