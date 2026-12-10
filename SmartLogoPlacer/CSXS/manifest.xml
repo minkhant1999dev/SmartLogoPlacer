@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<ExtensionManifest Version="7.0" ExtensionBundleId="com.minkhant.smartlogoplacer" ExtensionBundleVersion="2.6.0" ExtensionBundleName="Smart Logo" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<ExtensionManifest Version="7.0" ExtensionBundleId="com.minkhant.smartlogoplacer" ExtensionBundleVersion="2.15.0" ExtensionBundleName="Smart Logo" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
     <ExtensionList>
-        <Extension Id="com.minkhant.smartlogoplacer.panel" Version="2.6.0" />
+        <Extension Id="com.minkhant.smartlogoplacer.panel" Version="2.15.0" />
     </ExtensionList>
     <ExecutionEnvironment>
         <HostList>
@@ -20,7 +20,6 @@
             <DispatchInfo>
                 <Resources>
                     <MainPath>./index.html</MainPath>
-                    <ScriptPath>./jsx/hostscript.jsx</ScriptPath>
                     <CEFCommandLine>
                         <Parameter>--enable-nodejs</Parameter>
                         <Parameter>--mixed-context</Parameter>
