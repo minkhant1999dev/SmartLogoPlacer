@@ -82,15 +82,6 @@
 
     ensureDir(BATCH_ROOT);
 
-    // ===== FIX: persistent debug log so we can see failures =====
-    function debugLog(msg) {
-        try {
-            ensureDir(DATA_ROOT);
-            var line = new Date().toISOString() + " | " + msg + "\n";
-            fs.appendFileSync(path.join(DATA_ROOT, "debug.log"), line, "utf8");
-        } catch (e) {}
-    }
-
     function loadLogos() {
         try {
             if (fs.existsSync(PRESETS_FILE)) return JSON.parse(fs.readFileSync(PRESETS_FILE, "utf8"));
@@ -704,112 +695,122 @@
     }
 
     // ==========================================
-    // DIRECT PHOTOSHOP PLACEMENT (CEP + COM FALLBACK)
+    // DIRECT PHOTOSHOP PLACEMENT + FULL ERROR DEBUG
     // ==========================================
-    // ===== FIX: robust JSX runner =====
-    function runPsScriptSafe(jsxCode, cb) {
-        var jsxFile = path.join(DATA_ROOT, "_run_" + new Date().getTime() + ".jsx");
-        try {
-            ensureDir(DATA_ROOT);
-            fs.writeFileSync(jsxFile, jsxCode, "utf8");
-        } catch (e) {
-            debugLog("WriteJSX failed: " + (e.message || e));
-            if (cb) cb("ERR:WriteJSX:" + (e.message || e));
-            return;
-        }
-
-        var done = false;
-        function finish(res) {
-            if (done) return;
-            done = true;
-            try { if (fs.existsSync(jsxFile)) fs.unlinkSync(jsxFile); } catch (e) {}
-            debugLog("runPsScriptSafe result = " + res);
-            if (cb) cb(res);
-        }
-
-        function isErrorResult(r) {
-            if (r == null || r === "") return true;
-            var s = String(r);
-            return (s.indexOf("EvalScript error") === 0) || (s.indexOf("Error:") === 0) || (s.indexOf("ERR:") === 0);
-        }
-
-        function runViaCom(reason) {
-            if (done) return;
-            var safeJsx = jsxFile.replace(/'/g, "''");
-            var psCmd =
-                "$ErrorActionPreference='Stop'; " +
-                "try { $ps = [Runtime.InteropServices.Marshal]::GetActiveObject('Photoshop.Application'); " +
-                "$ps.DoJavaScriptFile('" + safeJsx + "'); Write-Output 'COMOK'; } " +
-                "catch { Write-Output ('COMERR:' + $_.Exception.Message) }";
-            debugLog("COM fallback. reason=" + reason);
-            exec('powershell -NoProfile -ExecutionPolicy Bypass -Command "' + psCmd + '"', function(err, stdout) {
-                if (done) return;
-                var out = String(stdout || "").trim();
-                if (out.indexOf("COMERR:") === 0) finish("ERR:COM:" + out.substring(7));
-                else if (out === "COMOK") finish("OK");
-                else finish("ERR:COM_UNKNOWN:" + out + " | reason=" + (reason || "") + " | execErr=" + (err ? err.message : "none"));
-            });
-        }
-
-        var evalCall = '$.evalFile("' + jsxFile.replace(/\\/g, "/") + '")';
-        try {
-            if (csInterface && typeof csInterface.evalScript === "function") {
-                csInterface.evalScript(evalCall, function(res) {
-                    debugLog("CEP evalScript raw = " + res);
-                    if (!isErrorResult(res)) finish(String(res));
-                    else runViaCom("CEP returned: " + res);
-                });
-                setTimeout(function() { if (!done) runViaCom("CEP timeout 4000ms"); }, 4000);
-                return;
-            }
-        } catch (e) {
-            debugLog("CEP evalScript threw: " + (e.message || e));
-        }
-        runViaCom("no CSInterface");
-    }
-
     function showAlertModal(title, msg) {
-        debugLog("ALERT: " + title + " | " + msg);
         if (updateModal && updTitle && updMsg) {
             updTitle.textContent = title;
             updMsg.textContent = msg;
             if (btnUpdDownload) btnUpdDownload.classList.add("hidden");
             updateModal.classList.remove("hidden");
         } else {
-            try { alert(title + "\n\n" + msg); } catch (e) {}
+            alert(title + ": " + msg);
         }
     }
 
-    // ===== FIX: stronger JSX, explicit top-of-stack, real error reporting =====
+    function runPsScriptSafe(jsxCode, cb) {
+        var jsxFile = path.join(DATA_ROOT, "_run_" + new Date().getTime() + ".jsx");
+        try {
+            ensureDir(DATA_ROOT);
+            fs.writeFileSync(jsxFile, jsxCode, "utf8");
+        } catch (e) {
+            var wErr = "ERR:WriteJSX -> " + e.message + " (Path: " + jsxFile + ")";
+            showAlertModal("File Write Error", wErr);
+            if (cb) cb(wErr);
+            return;
+        }
+
+        var done = false;
+        var cepErrorMsg = "";
+        function finish(res) {
+            if (done) return;
+            done = true;
+            try { if (fs.existsSync(jsxFile)) fs.unlinkSync(jsxFile); } catch (e) {}
+            if (cb) cb(res);
+        }
+
+        function runViaCom() {
+            if (done) return;
+            var safeJsx = jsxFile.replace(/'/g, "''");
+            var psCmd =
+                "$ErrorActionPreference = 'Stop'; " +
+                "$progIds = @('Photoshop.Application', 'Photoshop.Application.150', 'Photoshop.Application.140', 'Photoshop.Application.130', 'Photoshop.Application.120', 'Photoshop.Application.110'); " +
+                "$ps = $null; " +
+                "foreach ($id in $progIds) { try { $ps = [Runtime.InteropServices.Marshal]::GetActiveObject($id); if ($ps) { break } } catch {} } " +
+                "if (-not $ps) { foreach ($id in $progIds) { try { $ps = New-Object -ComObject $id; if ($ps) { break } } catch {} } } " +
+                "if (-not $ps) { throw 'Cannot connect to Photoshop COM object.' } " +
+                "$res = $ps.DoJavaScriptFile('" + safeJsx + "'); " +
+                "Write-Output $res;";
+
+            exec('powershell -NoProfile -ExecutionPolicy Bypass -Command "' + psCmd + '"', function(err, stdout, stderr) {
+                if (err) {
+                    var detail = (stderr || err.message || "Unknown COM error").trim();
+                    var fullErr = "CEP: " + (cepErrorMsg || "No response") + " | COM: " + detail;
+                    showAlertModal("Photoshop Bridge Error", fullErr);
+                    finish("ERR:" + fullErr);
+                } else {
+                    var out = String(stdout || "").trim();
+                    if (out.indexOf("ERR:") === 0) {
+                        showAlertModal("Script Error", out);
+                    }
+                    finish(out || "OK");
+                }
+            });
+        }
+
+        // Method 1: CEP evalScript via $.evalFile
+        var evalCall = '$.evalFile("' + jsxFile.replace(/\\/g, "/") + '")';
+        try {
+            if (csInterface && typeof csInterface.evalScript === "function") {
+                csInterface.evalScript(evalCall, function(res) {
+                    if (res && res !== "EvalScript error.") {
+                        if (String(res).indexOf("ERR:") === 0) {
+                            showAlertModal("Script Error", String(res));
+                        }
+                        finish(res);
+                    } else {
+                        cepErrorMsg = res || "EvalScript error";
+                        runViaCom();
+                    }
+                });
+                setTimeout(function() {
+                    if (!done) {
+                        cepErrorMsg = "CEP evalScript timed out (800ms)";
+                        runViaCom();
+                    }
+                }, 800);
+                return;
+            } else {
+                cepErrorMsg = "csInterface.evalScript missing";
+            }
+        } catch (e) {
+            cepErrorMsg = e.message;
+        }
+
+        runViaCom();
+    }
+
     function placeLogoNow(logo) {
-        debugLog("placeLogoNow id=" + logo.id + " mode=" + logo.mode + " name=" + logo.name);
         if (logo.mode === "tiled") {
             var sizeJsx =
-                'var __r="NO_DOC";' +
-                'if(app.documents.length){' +
+                'try {' +
+                'if(!app.documents.length){ "NO_DOC"; } else {' +
                 'var u=app.preferences.rulerUnits; app.preferences.rulerUnits=Units.PIXELS;' +
-                'try{' +
-                'var d=app.activeDocument;' +
-                '__r=Math.round(d.width.as("px"))+","+Math.round(d.height.as("px"));' +
-                '}catch(__err){ __r="ERR:"+__err.message; }' +
-                'finally{ app.preferences.rulerUnits=u; }' +
-                '}' +
-                '__r;';
+                'var r=Math.round(app.activeDocument.width.as("px"))+","+Math.round(app.activeDocument.height.as("px"));' +
+                'app.preferences.rulerUnits=u; r; }' +
+                '} catch(e) { "ERR:" + e.message; }';
 
             runPsScriptSafe(sizeJsx, function(res) {
-                if (!res || res === "NO_DOC") {
+                if (!res || String(res).indexOf("ERR:") === 0) return;
+                if (res === "NO_DOC") {
                     showAlertModal("No Document", "Please open a photo in Photoshop first.");
                     return;
                 }
-                if (String(res).indexOf("ERR:") === 0) {
-                    showAlertModal("Size Check Failed", String(res));
+                if (res.indexOf(",") === -1) {
+                    showAlertModal("Size Read Error", "Unexpected response: " + res);
                     return;
                 }
-                if (String(res).indexOf(",") === -1) {
-                    showAlertModal("Size Check Failed", "Unexpected: " + res);
-                    return;
-                }
-                var parts = String(res).split(",");
+                var parts = res.split(",");
                 var docW = parseInt(parts[0], 10);
                 var docH = parseInt(parts[1], 10);
                 if (!docW || !docH) return;
@@ -826,47 +827,44 @@
 
                     var b64 = canvas.toDataURL("image/png").replace(/^data:image\/png;base64,/, "");
                     var tempPng = path.join(DATA_ROOT, "_tmp_wm_" + new Date().getTime() + ".png");
-                    try { fs.writeFileSync(tempPng, toBufferFromBase64(b64)); }
-                    catch (e) { showAlertModal("Write Failed", "Cannot write temp PNG: " + (e.message || e)); return; }
+                    try {
+                        fs.writeFileSync(tempPng, toBufferFromBase64(b64));
+                    } catch (e) {
+                        showAlertModal("PNG Write Error", e.message);
+                        return;
+                    }
 
                     var opVal = (logo.opacity !== undefined) ? logo.opacity : 50;
                     if (opVal > 75) opVal = 75;
                     if (opVal < 10) opVal = 10;
 
                     var safePng = tempPng.replace(/\\/g, "/");
-                    var safeName = ("Watermark - " + logo.name).replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+                    var safeName = ("Watermark - " + logo.name).replace(/"/g, '\\"');
                     var jsxOverlay =
-                        'var __r="NO_DOC";' +
-                        'if(app.documents.length){' +
+                        'try {' +
+                        'if(!app.documents.length){ "NO_DOC"; } else {' +
                         'var u=app.preferences.rulerUnits; app.preferences.rulerUnits=Units.PIXELS;' +
-                        'try{' +
                         'var doc=app.activeDocument; var docW=doc.width.as("px"); var docH=doc.height.as("px");' +
                         'var f=new File("' + safePng + '");' +
-                        'if(!f.exists){ __r="ERR:WM_FILE_MISSING:"+f.fsName; } else {' +
+                        'if(!f.exists){ "ERR:Temp PNG not found at " + f.fsName; } else {' +
                         'var logoDoc=app.open(f);' +
                         'var dup=logoDoc.activeLayer.duplicate(doc, ElementPlacement.PLACEATBEGINNING);' +
                         'logoDoc.close(SaveOptions.DONOTSAVECHANGES);' +
-                        'try{ app.activeDocument=doc; }catch(__e1){}' +
-                        'doc.activeLayer=dup;' +
+                        'app.activeDocument=doc; doc.activeLayer=dup;' +
                         'dup.name="' + safeName + '";' +
-                        'try{ var __top=doc.layers[0]; if(__top && __top.id!==dup.id){ dup.move(__top, ElementPlacement.PLACEBEFORE); doc.activeLayer=dup; } }catch(__e2){}' +
                         'var b=dup.bounds; var cw=b[2].as("px")-b[0].as("px"); var ch=b[3].as("px")-b[1].as("px");' +
                         'if(cw>0 && ch>0){ dup.resize((docW/cw)*100, (docH/ch)*100, AnchorPosition.MIDDLECENTER); }' +
                         'b=dup.bounds; dup.translate(-b[0].as("px"), -b[1].as("px"));' +
                         'dup.opacity=' + opVal + ';' +
-                        '__r="OK";' +
-                        '}' +
-                        '}catch(__err){ __r="ERR:"+__err.message; }' +
-                        'finally{ app.preferences.rulerUnits=u; }' +
-                        '}' +
-                        '__r;';
+                        'app.preferences.rulerUnits=u;' +
+                        '"OK"; } }' +
+                        '} catch(e) { "ERR:" + e.message; }';
 
-                    runPsScriptSafe(jsxOverlay, function(res2) {
+                    runPsScriptSafe(jsxOverlay, function(r) {
                         try { fs.unlinkSync(tempPng); } catch (e) {}
-                        if (res2 !== "OK") showAlertModal("Watermark Failed", String(res2));
+                        if (r === "NO_DOC") showAlertModal("No Document", "Please open a photo in Photoshop first.");
                     });
                 };
-                img.onerror = function() { showAlertModal("Image Error", "Cannot decode logo image."); };
                 img.src = logo.dataUrl;
             });
             return;
@@ -874,33 +872,37 @@
 
         // Single Logo Placement
         var b64Data = (logo.dataUrl || "").split(",")[1];
-        if (!b64Data) { showAlertModal("Preset Broken", "This preset has no image data. Re-add the PNG."); return; }
+        if (!b64Data) {
+            showAlertModal("Preset Error", "Logo image data is empty.");
+            return;
+        }
         var tempLogo = path.join(DATA_ROOT, "_tmp_logo_" + new Date().getTime() + ".png");
-        try { fs.writeFileSync(tempLogo, toBufferFromBase64(b64Data)); }
-        catch (e) { showAlertModal("Write Failed", "Cannot write temp PNG: " + (e.message || e)); return; }
+        try {
+            fs.writeFileSync(tempLogo, toBufferFromBase64(b64Data));
+        } catch (e) {
+            showAlertModal("Logo Write Error", e.message);
+            return;
+        }
 
         var refSize = logo.refSize || 400;
         var refMargin = (logo.refMargin !== undefined) ? logo.refMargin : 100;
         var corner = logo.corner || "TR";
         var opSingle = (logo.opacity !== undefined) ? logo.opacity : 100;
         var safeLogo = tempLogo.replace(/\\/g, "/");
-        var safeTitle = (logo.name || "Logo").replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+        var safeTitle = (logo.name || "Logo").replace(/"/g, '\\"');
 
         var jsxSingle =
-            'var __r="NO_DOC";' +
-            'if(app.documents.length){' +
+            'try {' +
+            'if(!app.documents.length){ "NO_DOC"; } else {' +
             'var u=app.preferences.rulerUnits; app.preferences.rulerUnits=Units.PIXELS;' +
-            'try{' +
             'var doc=app.activeDocument; var docW=doc.width.as("px"); var docH=doc.height.as("px");' +
             'var f=new File("' + safeLogo + '");' +
-            'if(!f.exists){ __r="ERR:LOGO_FILE_MISSING:"+f.fsName; } else {' +
+            'if(!f.exists){ "ERR:Temp PNG not found at " + f.fsName; } else {' +
             'var logoDoc=app.open(f);' +
             'var dup=logoDoc.activeLayer.duplicate(doc, ElementPlacement.PLACEATBEGINNING);' +
             'logoDoc.close(SaveOptions.DONOTSAVECHANGES);' +
-            'try{ app.activeDocument=doc; }catch(__e1){}' +
-            'doc.activeLayer=dup;' +
+            'app.activeDocument=doc; doc.activeLayer=dup;' +
             'dup.name="' + safeTitle + '";' +
-            'try{ var __top=doc.layers[0]; if(__top && __top.id!==dup.id){ dup.move(__top, ElementPlacement.PLACEBEFORE); doc.activeLayer=dup; } }catch(__e2){}' +
             'var b=dup.bounds; var cw=b[2].as("px")-b[0].as("px"); var ch=b[3].as("px")-b[1].as("px");' +
             'var ratio=Math.sqrt(docW*docH)/Math.sqrt(4000*6000);' +
             'var targetMax=' + refSize + '*ratio; var targetMargin=' + refMargin + '*ratio;' +
@@ -913,16 +915,13 @@
             'else if(c==="BR"){ tx=docW-targetMargin-lw; ty=docH-targetMargin-lh; }' +
             'dup.translate(tx-lx, ty-ly);' +
             'dup.opacity=' + opSingle + ';' +
-            '__r="OK";' +
-            '}' +
-            '}catch(__err){ __r="ERR:"+__err.message; }' +
-            'finally{ app.preferences.rulerUnits=u; }' +
-            '}' +
-            '__r;';
+            'app.preferences.rulerUnits=u;' +
+            '"OK"; } }' +
+            '} catch(e) { "ERR:" + e.message; }';
 
-        runPsScriptSafe(jsxSingle, function(res) {
+        runPsScriptSafe(jsxSingle, function(r) {
             try { fs.unlinkSync(tempLogo); } catch (e) {}
-            if (res !== "OK") showAlertModal("Placement Failed", String(res));
+            if (r === "NO_DOC") showAlertModal("No Document", "Please open a photo in Photoshop first.");
         });
     }
 
@@ -1107,8 +1106,8 @@
         });
     }
 
-    // AUTO-UPDATE (v2.13)
-    var APP_VERSION = "2.13";
+    // AUTO-UPDATE (v2.14)
+    var APP_VERSION = "2.14";
     var VERSION_JSON_URL = "https://minkhant1999dev.github.io/SmartLogoPlacer/version.json";
     var appVersionBadge = document.getElementById("appVersionBadge");
     if (appVersionBadge) appVersionBadge.textContent = "v" + APP_VERSION;
