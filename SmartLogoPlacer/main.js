@@ -11,31 +11,6 @@
     document.addEventListener("dragover", function(e) { e.preventDefault(); }, false);
     document.addEventListener("drop", function(e) { e.preventDefault(); }, false);
 
-    // ==========================================
-    // BOTTOM LIVE ERROR / DEBUG BAR
-    // ==========================================
-    var debugBar = document.createElement("div");
-    debugBar.id = "slpDebugBar";
-    debugBar.style.cssText =
-        "background:#181818;color:#4ade80;font-size:10.5px;padding:5px 8px;" +
-        "border-top:1px solid #444;max-height:64px;overflow-y:auto;" +
-        "word-break:break-all;font-family:Consolas,monospace;flex-shrink:0;line-height:1.35;";
-    debugBar.textContent = "Status: Ready. Click any preset.";
-
-    var shellEl = document.querySelector(".app-shell");
-    var footerEl = document.querySelector(".app-footer");
-    if (shellEl && footerEl) {
-        shellEl.insertBefore(debugBar, footerEl);
-    } else {
-        document.body.appendChild(debugBar);
-    }
-
-    function logDebug(msg, isError) {
-        if (!debugBar) return;
-        debugBar.style.color = isError ? "#ff5c5c" : "#4ade80";
-        debugBar.textContent = msg;
-    }
-
     // SVG Icons
     var ICON_GEAR = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
     var ICON_TRASH = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>';
@@ -270,7 +245,6 @@
     var btnUpdDownload = document.getElementById("btnUpdDownload");
 
     function showAlertModal(title, msg) {
-        logDebug(title + ": " + msg, true);
         if (updateModal && updTitle && updMsg) {
             updTitle.textContent = title;
             updMsg.textContent = msg;
@@ -484,13 +458,7 @@
                 row.ondragleave = function() { row.classList.remove("drag-target"); };
                 row.ondrop = function(e) { e.preventDefault(); e.stopPropagation(); row.classList.remove("drag-target"); if (dragSourceId && dragSourceId !== logo.id) reorderLogos(dragSourceId, logo.id); };
 
-                row.onclick = function() {
-                    try {
-                        placeLogoNow(logo);
-                    } catch (clickErr) {
-                        logDebug("Click JS ERR: " + clickErr.message, true);
-                    }
-                };
+                row.onclick = function() { placeLogoNow(logo); };
                 row.querySelector(".edit-btn").onclick = function(e) { e.stopPropagation(); var copy = cloneLogo(logo); copy.isNew = false; openConfigPanel(copy); };
                 row.querySelector(".del-btn").onclick = function(e) { e.stopPropagation(); askConfirm('Delete logo preset "' + logo.name + '"?', function() { deleteLogoById(logo.id); }); };
                 logoList.appendChild(row);
@@ -740,7 +708,7 @@
     }
 
     // ==========================================
-    // SINGLE PHOTO PLACEMENT + LIVE STEP LOGGING
+    // DIRECT PLACEMENT IN PHOTOSHOP (NO NEW TAB - PLACE EMBEDDED)
     // ==========================================
     function escJsxString(str) {
         return String(str || "")
@@ -749,7 +717,7 @@
             .replace(/\r?\n/g, " ");
     }
 
-    function buildSingleLogoJsx(logoFilePath, layerName, refSize, refMargin, corner, opacityVal) {
+    function buildDirectPlaceSingleJsx(logoFilePath, layerName, refSize, refMargin, corner, opacityVal) {
         var safePath = String(logoFilePath || "").replace(/\\/g, "/").replace(/"/g, '\\"');
         var safeName = escJsxString(layerName || "Logo");
         var safeCorner = escJsxString(corner || "TR");
@@ -764,27 +732,30 @@
             '        var docW = doc.width.as("px");',
             '        var docH = doc.height.as("px");',
             '        var logoFile = new File("' + safePath + '");',
-            '        if (!logoFile.exists) return "NO_FILE:" + logoFile.fsName;',
-            '        var logoDoc = app.open(logoFile);',
-            '        if (logoDoc.layers.length > 1) { try { logoDoc.flatten(); } catch (fe) {} }',
-            '        var dupLayer = logoDoc.activeLayer.duplicate(doc, ElementPlacement.PLACEATBEGINNING);',
-            '        logoDoc.close(SaveOptions.DONOTSAVECHANGES);',
-            '        app.activeDocument = doc;',
-            '        doc.activeLayer = dupLayer;',
-            '        dupLayer.name = "' + safeName + '";',
+            '        if (!logoFile.exists) return "NO_FILE";',
+            '        var desc = new ActionDescriptor();',
+            '        desc.putPath(charIDToTypeID("null"), logoFile);',
+            '        desc.putEnumerated(charIDToTypeID("FTcs"), charIDToTypeID("QCSt"), charIDToTypeID("Qcsa"));',
+            '        var offDesc = new ActionDescriptor();',
+            '        offDesc.putUnitDouble(charIDToTypeID("Hrzn"), charIDToTypeID("#Pxl"), 0);',
+            '        offDesc.putUnitDouble(charIDToTypeID("Vrtc"), charIDToTypeID("#Pxl"), 0);',
+            '        desc.putObject(charIDToTypeID("Ofst"), charIDToTypeID("Ofst"), offDesc);',
+            '        executeAction(charIDToTypeID("Plc "), desc, DialogModes.NO);',
+            '        var lyr = doc.activeLayer;',
+            '        lyr.name = "' + safeName + '";',
             '        var refScaleBase = Math.sqrt(4000 * 6000);',
             '        var ratio = Math.sqrt(docW * docH) / refScaleBase;',
             '        var targetMaxDim = (' + Number(refSize || 400) + ') * ratio;',
             '        var targetMargin = (' + Number(refMargin !== undefined ? refMargin : 100) + ') * ratio;',
-            '        var b0 = dupLayer.bounds;',
+            '        var b0 = lyr.bounds;',
             '        var curW = b0[2].as("px") - b0[0].as("px");',
             '        var curH = b0[3].as("px") - b0[1].as("px");',
             '        var curMax = Math.max(curW, curH);',
             '        if (curMax > 0 && targetMaxDim > 0) {',
             '            var scalePct = (targetMaxDim / curMax) * 100;',
-            '            dupLayer.resize(scalePct, scalePct, AnchorPosition.MIDDLECENTER);',
+            '            lyr.resize(scalePct, scalePct, AnchorPosition.MIDDLECENTER);',
             '        }',
-            '        var b1 = dupLayer.bounds;',
+            '        var b1 = lyr.bounds;',
             '        var lx = b1[0].as("px");',
             '        var ly = b1[1].as("px");',
             '        var lw = b1[2].as("px") - lx;',
@@ -795,8 +766,8 @@
             '        if (c === "TR") { tx = docW - targetMargin - lw; ty = targetMargin; }',
             '        else if (c === "BL") { tx = targetMargin; ty = docH - targetMargin - lh; }',
             '        else if (c === "BR") { tx = docW - targetMargin - lw; ty = docH - targetMargin - lh; }',
-            '        dupLayer.translate(tx - lx, ty - ly);',
-            '        dupLayer.opacity = ' + Number(opacityVal !== undefined ? opacityVal : 100) + ';',
+            '        lyr.translate(tx - lx, ty - ly);',
+            '        lyr.opacity = ' + Number(opacityVal !== undefined ? opacityVal : 100) + ';',
             '        return "OK";',
             '    } catch (err) {',
             '        return "ERR:" + err.message;',
@@ -807,7 +778,7 @@
         ].join("\n");
     }
 
-    function buildFullOverlayJsx(overlayFilePath, layerName, opacityVal) {
+    function buildDirectPlaceOverlayJsx(overlayFilePath, layerName, opacityVal) {
         var safePath = String(overlayFilePath || "").replace(/\\/g, "/").replace(/"/g, '\\"');
         var safeName = escJsxString(layerName || "Watermark");
 
@@ -821,23 +792,26 @@
             '        var docW = doc.width.as("px");',
             '        var docH = doc.height.as("px");',
             '        var wmFile = new File("' + safePath + '");',
-            '        if (!wmFile.exists) return "NO_FILE:" + wmFile.fsName;',
-            '        var wmDoc = app.open(wmFile);',
-            '        if (wmDoc.layers.length > 1) { try { wmDoc.flatten(); } catch (fe) {} }',
-            '        var dupLayer = wmDoc.activeLayer.duplicate(doc, ElementPlacement.PLACEATBEGINNING);',
-            '        wmDoc.close(SaveOptions.DONOTSAVECHANGES);',
-            '        app.activeDocument = doc;',
-            '        doc.activeLayer = dupLayer;',
-            '        dupLayer.name = "' + safeName + '";',
-            '        var b0 = dupLayer.bounds;',
+            '        if (!wmFile.exists) return "NO_FILE";',
+            '        var desc = new ActionDescriptor();',
+            '        desc.putPath(charIDToTypeID("null"), wmFile);',
+            '        desc.putEnumerated(charIDToTypeID("FTcs"), charIDToTypeID("QCSt"), charIDToTypeID("Qcsa"));',
+            '        var offDesc = new ActionDescriptor();',
+            '        offDesc.putUnitDouble(charIDToTypeID("Hrzn"), charIDToTypeID("#Pxl"), 0);',
+            '        offDesc.putUnitDouble(charIDToTypeID("Vrtc"), charIDToTypeID("#Pxl"), 0);',
+            '        desc.putObject(charIDToTypeID("Ofst"), charIDToTypeID("Ofst"), offDesc);',
+            '        executeAction(charIDToTypeID("Plc "), desc, DialogModes.NO);',
+            '        var lyr = doc.activeLayer;',
+            '        lyr.name = "' + safeName + '";',
+            '        var b0 = lyr.bounds;',
             '        var curW = b0[2].as("px") - b0[0].as("px");',
             '        var curH = b0[3].as("px") - b0[1].as("px");',
             '        if (curW > 0 && curH > 0) {',
-            '            dupLayer.resize((docW / curW) * 100, (docH / curH) * 100, AnchorPosition.MIDDLECENTER);',
+            '            lyr.resize((docW / curW) * 100, (docH / curH) * 100, AnchorPosition.MIDDLECENTER);',
             '        }',
-            '        var b1 = dupLayer.bounds;',
-            '        dupLayer.translate(-b1[0].as("px"), -b1[1].as("px"));',
-            '        dupLayer.opacity = ' + Number(opacityVal !== undefined ? opacityVal : 50) + ';',
+            '        var b1 = lyr.bounds;',
+            '        lyr.translate(-b1[0].as("px"), -b1[1].as("px"));',
+            '        lyr.opacity = ' + Number(opacityVal !== undefined ? opacityVal : 50) + ';',
             '        return "OK";',
             '    } catch (err) {',
             '        return "ERR:" + err.message;',
@@ -849,35 +823,19 @@
     }
 
     function placeLogoNow(logo) {
-        if (!logo) { logDebug("ERR: No logo object", true); return; }
-        logDebug("1. Clicked: " + logo.name + " (" + logo.mode + ")", false);
-
-        if (!csInterface || typeof csInterface.evalScript !== "function") {
-            logDebug("ERR: CSInterface.evalScript is missing!", true);
-            return;
-        }
+        if (!logo || !csInterface || typeof csInterface.evalScript !== "function") return;
 
         if (logo.mode === "tiled") {
             var sizeScript = '(function(){ if(!app.documents.length) return "NO_DOC"; var u=app.preferences.rulerUnits; app.preferences.rulerUnits=Units.PIXELS; try{ return Math.round(app.activeDocument.width.as("px"))+","+Math.round(app.activeDocument.height.as("px")); }catch(e){ return "ERR:"+e.message; } finally{ app.preferences.rulerUnits=u; } })();';
-            logDebug("2. Reading active doc size...", false);
-
-            var responded = false;
-            setTimeout(function() {
-                if (!responded) logDebug("ERR: evalScript timeout! Check CSXS/manifest.xml", true);
-            }, 2000);
-
             csInterface.evalScript(sizeScript, function(res) {
-                responded = true;
-                if (!res || res === "NO_DOC") { logDebug("ERR: No open document in Photoshop", true); return; }
-                if (String(res).indexOf(",") === -1) { logDebug("ERR: PS size response -> " + res, true); return; }
+                if (!res || res === "NO_DOC" || String(res).indexOf(",") === -1) return;
 
                 var parts = String(res).split(",");
                 var docW = parseInt(parts[0], 10);
                 var docH = parseInt(parts[1], 10);
-                logDebug("3. Doc " + docW + "x" + docH + " -> Rendering WM...", false);
+                if (!docW || !docH) return;
 
                 var img = new Image();
-                img.onerror = function() { logDebug("ERR: Failed to load preset image", true); };
                 img.onload = function() {
                     var canvas = document.createElement("canvas");
                     canvas.width = docW; canvas.height = docH;
@@ -889,19 +847,15 @@
                     var b64 = canvas.toDataURL("image/png").replace(/^data:image\/png;base64,/, "");
                     ensureDir(DATA_ROOT);
                     var tempPng = path.join(DATA_ROOT, "_slp_wm_" + new Date().getTime() + ".png");
-                    try { fs.writeFileSync(tempPng, toBufferFromBase64(b64)); }
-                    catch (e) { logDebug("ERR: Write WM PNG -> " + e.message, true); return; }
+                    try { fs.writeFileSync(tempPng, toBufferFromBase64(b64)); } catch (e) { return; }
 
                     var opVal = (logo.opacity !== undefined) ? logo.opacity : 50;
                     if (opVal > 75) opVal = 75;
                     if (opVal < 10) opVal = 10;
 
-                    logDebug("4. Sending WM to Photoshop...", false);
-                    var jsxOverlay = buildFullOverlayJsx(tempPng, "Watermark - " + logo.name, opVal);
-                    csInterface.evalScript(jsxOverlay, function(r) {
+                    var jsxOverlay = buildDirectPlaceOverlayJsx(tempPng, "Watermark - " + logo.name, opVal);
+                    csInterface.evalScript(jsxOverlay, function() {
                         try { if (fs.existsSync(tempPng)) fs.unlinkSync(tempPng); } catch (e) {}
-                        if (r === "OK") logDebug("OK: Placed Watermark - " + logo.name, false);
-                        else logDebug("ERR: PS returned -> " + (r || "empty"), true);
                     });
                 };
                 img.src = logo.dataUrl;
@@ -909,22 +863,16 @@
             return;
         }
 
-        // Single Logo Placement
+        // Single Logo Direct Placement
         var b64Data = (logo.dataUrl || "").split(",")[1];
-        if (!b64Data) { logDebug("ERR: Empty PNG dataUrl", true); return; }
+        if (!b64Data) return;
 
         ensureDir(DATA_ROOT);
         var tempLogo = path.join(DATA_ROOT, "_slp_single_" + new Date().getTime() + ".png");
-        try {
-            fs.writeFileSync(tempLogo, toBufferFromBase64(b64Data));
-        } catch (e) {
-            logDebug("ERR: Write PNG -> " + e.message, true);
-            return;
-        }
+        try { fs.writeFileSync(tempLogo, toBufferFromBase64(b64Data)); } catch (e) { return; }
 
-        logDebug("2. Temp PNG saved -> Calling Photoshop...", false);
         var opSingle = (logo.opacity !== undefined) ? logo.opacity : 100;
-        var jsxSingle = buildSingleLogoJsx(
+        var jsxSingle = buildDirectPlaceSingleJsx(
             tempLogo,
             logo.name,
             logo.refSize || 400,
@@ -933,21 +881,8 @@
             opSingle
         );
 
-        var singleDone = false;
-        setTimeout(function() {
-            if (!singleDone) logDebug("ERR: evalScript did not respond! Check manifest.xml", true);
-        }, 2000);
-
-        csInterface.evalScript(jsxSingle, function(r) {
-            singleDone = true;
+        csInterface.evalScript(jsxSingle, function() {
             try { if (fs.existsSync(tempLogo)) fs.unlinkSync(tempLogo); } catch (e) {}
-            if (r === "OK") {
-                logDebug("OK: Placed " + logo.name, false);
-            } else if (r === "NO_DOC") {
-                logDebug("ERR: No open document in Photoshop", true);
-            } else {
-                logDebug("ERR: PS returned -> " + (r || "empty"), true);
-            }
         });
     }
 
@@ -1132,8 +1067,10 @@
         });
     }
 
-    // AUTO-UPDATE
-    var APP_VERSION = "2.15";
+    // ==========================================
+    // ONLINE AUTO-UPDATE (WITH ADMIN ELEVATION FALLBACK)
+    // ==========================================
+    var APP_VERSION = "2.16";
     var VERSION_JSON_URL = "https://minkhant1999dev.github.io/SmartLogoPlacer/version.json";
     var appVersionBadge = document.getElementById("appVersionBadge");
     if (appVersionBadge) appVersionBadge.textContent = "v" + APP_VERSION;
@@ -1154,7 +1091,7 @@
     function fetchText(url, cb) {
         var targetUrl = url + (url.indexOf("?") === -1 ? "?t=" : "&t=") + new Date().getTime();
         var tmpFile = path.join(os.tmpdir(), "slp_dl_" + new Date().getTime() + "_" + Math.floor(Math.random() * 1000) + ".tmp");
-        var psCmd = "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; Invoke-WebRequest -Uri '" + targetUrl.replace(/'/g, "''") + "' -OutFile '" + tmpFile.replace(/'/g, "''") + "' -UseBasicParsing -TimeoutSec 10;";
+        var psCmd = "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; Invoke-WebRequest -Uri '" + targetUrl.replace(/'/g, "''") + "' -OutFile '" + tmpFile.replace(/'/g, "''") + "' -UseBasicParsing -TimeoutSec 12;";
         exec('powershell -NoProfile -ExecutionPolicy Bypass -Command "' + psCmd + '"', function(err) {
             if (err || !fs.existsSync(tmpFile)) { try { if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile); } catch (e) {} cb(err || new Error("Download failed")); return; }
             try { var content = fs.readFileSync(tmpFile, "utf8"); try { fs.unlinkSync(tmpFile); } catch (e) {} cb(null, content); } catch (readErr) { cb(readErr); }
@@ -1165,8 +1102,10 @@
         var files = info.files || [];
         if (files.length === 0) return;
         var downloaded = {}, idx = 0;
+
         function nextFile() {
             if (idx >= files.length) {
+                // Try direct write first
                 try {
                     for (var i = 0; i < files.length; i++) {
                         var destPath = path.join(EXT_ROOT, files[i]);
@@ -1175,18 +1114,59 @@
                     }
                     try { sessionStorage.setItem("slp_last_patched_ver", String(info.version)); } catch (se) {}
                     window.location.reload(true);
+                    return;
                 } catch (writeErr) {
-                    if (isManual && updTitle && updMsg) { updTitle.textContent = "Permission Error"; updMsg.textContent = "Cannot overwrite files. Run Photoshop as Administrator once."; }
+                    // Fallback: stage in temp and copy with Admin elevation
+                    var stageDir = path.join(os.tmpdir(), "slp_patch_" + new Date().getTime());
+                    try {
+                        for (var j = 0; j < files.length; j++) {
+                            var stageFile = path.join(stageDir, files[j]);
+                            ensureDir(path.dirname(stageFile));
+                            fs.writeFileSync(stageFile, downloaded[files[j]], "utf8");
+                        }
+                        var safeSrc = path.join(stageDir, "*").replace(/'/g, "''");
+                        var safeDst = EXT_ROOT.replace(/'/g, "''");
+                        var elevCmd =
+                            "Start-Process powershell -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList " +
+                            "'-NoProfile -Command \"Copy-Item -Path ''" + safeSrc + "'' -Destination ''" + safeDst + "'' -Recurse -Force\"'";
+                        exec('powershell -NoProfile -ExecutionPolicy Bypass -Command "' + elevCmd + '"', function(elevErr) {
+                            deleteFolderRecursive(stageDir);
+                            if (elevErr) {
+                                if (isManual && updTitle && updMsg) {
+                                    updTitle.textContent = "Update Cancelled";
+                                    updMsg.textContent = "Administrator permission is required to apply the update.";
+                                }
+                            } else {
+                                try { sessionStorage.setItem("slp_last_patched_ver", String(info.version)); } catch (se) {}
+                                window.location.reload(true);
+                            }
+                        });
+                    } catch (stageErr) {
+                        if (isManual && updTitle && updMsg) {
+                            updTitle.textContent = "Update Error";
+                            updMsg.textContent = stageErr.message;
+                        }
+                    }
                 }
                 return;
             }
+
             var fileName = files[idx];
-            if (isManual && updMsg) updMsg.textContent = "Updating " + fileName + "...";
+            if (isManual && updMsg) updMsg.textContent = "Downloading " + fileName + "...";
             fetchText(info.baseUrl + fileName, function(err, content) {
-                if (err || !content) { if (isManual && updTitle && updMsg) { updTitle.textContent = "Update Failed"; updMsg.textContent = "Could not download " + fileName; } return; }
-                downloaded[fileName] = content; idx++; nextFile();
+                if (err || !content) {
+                    if (isManual && updTitle && updMsg) {
+                        updTitle.textContent = "Update Failed";
+                        updMsg.textContent = "Could not download " + fileName;
+                    }
+                    return;
+                }
+                downloaded[fileName] = content;
+                idx++;
+                nextFile();
             });
         }
+
         nextFile();
     }
 
@@ -1198,19 +1178,34 @@
             updateModal.classList.remove("hidden");
         }
         fetchText(VERSION_JSON_URL, function(err, text) {
-            if (err) { if (isManual && updTitle && updMsg) { updTitle.textContent = "Connection Error"; updMsg.textContent = "Could not reach update server."; } return; }
+            if (err) {
+                if (isManual && updTitle && updMsg) {
+                    updTitle.textContent = "Connection Error";
+                    updMsg.textContent = "Could not reach update server.";
+                }
+                return;
+            }
             try {
                 var info = JSON.parse(text);
                 var lastPatched = "";
                 try { lastPatched = sessionStorage.getItem("slp_last_patched_ver") || ""; } catch (se) {}
                 if (info && info.version && isNewerVersion(info.version, APP_VERSION)) {
                     if (!isManual && lastPatched === String(info.version)) return;
-                    if (isManual && updTitle && updMsg) { updTitle.textContent = "Updating to v" + info.version + "..."; updMsg.textContent = "Applying updates automatically..."; }
+                    if (isManual && updTitle && updMsg) {
+                        updTitle.textContent = "Updating to v" + info.version + "...";
+                        updMsg.textContent = "Applying updates automatically...";
+                    }
                     applyHotPatch(info, isManual);
                 } else if (isManual && updTitle && updMsg) {
-                    updTitle.textContent = "Up to Date"; updMsg.textContent = "You are using the latest version (v" + APP_VERSION + ").";
+                    updTitle.textContent = "Up to Date";
+                    updMsg.textContent = "You are using the latest version (v" + APP_VERSION + ").";
                 }
-            } catch (e) { if (isManual && updTitle && updMsg) { updTitle.textContent = "Update Error"; updMsg.textContent = "Invalid version data."; } }
+            } catch (e) {
+                if (isManual && updTitle && updMsg) {
+                    updTitle.textContent = "Update Error";
+                    updMsg.textContent = "Invalid version data.";
+                }
+            }
         });
     }
 
