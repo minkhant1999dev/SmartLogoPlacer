@@ -16,6 +16,110 @@
     var ICON_TRASH = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>';
     var ICON_TILED = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>';
 
+    // ==========================================
+    // EXIF ORIENTATION & JPEG RAW SIZE HELPERS
+    // ==========================================
+    var browserAutoExif = false;
+    try {
+        if (window.CSS && typeof window.CSS.supports === "function" && window.CSS.supports("image-orientation", "from-image")) {
+            browserAutoExif = true;
+        }
+    } catch (e) {}
+
+    function getJpegExifOrientation(buf) {
+        if (!buf || buf.length < 12 || buf[0] !== 0xFF || buf[1] !== 0xD8) return 1;
+        var offset = 2;
+        var len = buf.length;
+        try {
+            while (offset + 4 < len) {
+                if (buf[offset] !== 0xFF) break;
+                var marker = buf[offset + 1];
+                if (marker === 0xFF) { offset++; continue; }
+                if (marker === 0xD9 || marker === 0xDA) break;
+                var segLen = buf.readUInt16BE(offset + 2);
+                if (segLen < 2) break;
+
+                if (marker === 0xE1 && offset + 12 < len) {
+                    if (buf[offset + 4] === 0x45 && buf[offset + 5] === 0x78 &&
+                        buf[offset + 6] === 0x69 && buf[offset + 7] === 0x66 &&
+                        buf[offset + 8] === 0x00 && buf[offset + 9] === 0x00) {
+                        var tiff = offset + 10;
+                        var le = (buf.readUInt16BE(tiff) === 0x4949);
+                        var r16 = function(p) { return le ? buf.readUInt16LE(p) : buf.readUInt16BE(p); };
+                        var r32 = function(p) { return le ? buf.readUInt32LE(p) : buf.readUInt32BE(p); };
+                        var ifdOffset = r32(tiff + 4);
+                        var dirStart = tiff + ifdOffset;
+                        if (dirStart + 2 <= len) {
+                            var entries = r16(dirStart);
+                            for (var i = 0; i < entries; i++) {
+                                var entry = dirStart + 2 + (i * 12);
+                                if (entry + 12 > len) break;
+                                if (r16(entry) === 0x0112) {
+                                    var val = r16(entry + 8);
+                                    if (val >= 1 && val <= 8) return val;
+                                    return 1;
+                                }
+                            }
+                        }
+                        return 1;
+                    }
+                }
+                offset += 2 + segLen;
+            }
+        } catch (e) {}
+        return 1;
+    }
+
+    function getJpegRawSize(buf) {
+        if (!buf || buf.length < 12 || buf[0] !== 0xFF || buf[1] !== 0xD8) return null;
+        var offset = 2;
+        var len = buf.length;
+        try {
+            while (offset + 9 < len) {
+                if (buf[offset] !== 0xFF) break;
+                var marker = buf[offset + 1];
+                if (marker === 0xFF) { offset++; continue; }
+                if (marker === 0xD9 || marker === 0xDA) break;
+                var segLen = buf.readUInt16BE(offset + 2);
+                if (segLen < 2) break;
+                if (marker === 0xC0 || marker === 0xC1 || marker === 0xC2) {
+                    return {
+                        h: buf.readUInt16BE(offset + 5),
+                        w: buf.readUInt16BE(offset + 7)
+                    };
+                }
+                offset += 2 + segLen;
+            }
+        } catch (e) {}
+        return null;
+    }
+
+    function getFileExifOrientation(filePath) {
+        try {
+            var ext = path.extname(filePath).toLowerCase();
+            if (ext !== ".jpg" && ext !== ".jpeg") return 1;
+            var fd = fs.openSync(filePath, "r");
+            var head = (typeof Buffer.alloc === "function") ? Buffer.alloc(65536) : new Buffer(65536);
+            var bytesRead = fs.readSync(fd, head, 0, head.length, 0);
+            fs.closeSync(fd);
+            return getJpegExifOrientation(head.slice(0, bytesRead));
+        } catch (e) {
+            return 1;
+        }
+    }
+
+    function getThumbTransformStyle(orient) {
+        if (browserAutoExif || !orient || orient === 1) return "";
+        if (orient === 3) return "transform:rotate(180deg);";
+        if (orient === 6) return "transform:rotate(90deg);";
+        if (orient === 8) return "transform:rotate(-90deg);";
+        if (orient === 2) return "transform:scaleX(-1);";
+        if (orient === 4) return "transform:scaleY(-1);";
+        if (orient === 5) return "transform:rotate(90deg) scaleY(-1);";
+        if (orient === 7) return "transform:rotate(-90deg) scaleY(-1);";
+        return "";
+    }
+
     function ensureDir(dirPath) {
         if (fs.existsSync(dirPath)) return;
         var parent = path.dirname(dirPath);
@@ -153,13 +257,15 @@
                     }
                 } catch (readErr) {}
                 var thumbPath = "";
+                var thumbOrient = 1;
                 if (files.length > 0) {
                     try { thumbPath = encodeURI("file:///" + files[0].replace(/\\/g, "/")).replace(/#/g, "%23"); } catch (e) {}
+                    thumbOrient = getFileExifOrientation(files[0]);
                 }
                 var st = "ready";
                 if (files.length === 0) st = "empty";
                 else if (states[folderName] === "done") st = "done";
-                loaded.push({ id: folderName, name: folderName, outputDir: fullDir, files: files, thumbPath: thumbPath, status: st, progress: "" });
+                loaded.push({ id: folderName, name: folderName, outputDir: fullDir, files: files, thumbPath: thumbPath, thumbOrient: thumbOrient, status: st, progress: "" });
             }
         } catch (e) {}
         batches = loaded;
@@ -886,7 +992,9 @@
         });
     }
 
-    // BATCH PROCESSING
+    // ==========================================
+    // BATCH PROCESSING (STRICT ORIGINAL ORIENTATION)
+    // ==========================================
     function getNextBatchFolder() {
         ensureDir(BATCH_ROOT);
         var num = 1;
@@ -896,12 +1004,6 @@
             if (!fs.existsSync(fullPath)) { ensureDir(fullPath); return { name: folderName, dir: fullPath }; }
             num++;
         }
-    }
-
-    function fileToDataUrl(filePath) {
-        var ext = path.extname(filePath).toLowerCase();
-        var mime = (ext === ".png") ? "image/png" : (ext === ".webp" ? "image/webp" : "image/jpeg");
-        return "data:" + mime + ";base64," + fs.readFileSync(filePath).toString("base64");
     }
 
     function handleSelectedFiles(fileList) {
@@ -915,7 +1017,7 @@
         if (validFiles.length === 0) return;
 
         var folder = getNextBatchFolder();
-        var batchEntry = { id: folder.name, name: folder.name, outputDir: folder.dir, files: [], thumbPath: "", status: "copying", progress: "0/" + validFiles.length };
+        var batchEntry = { id: folder.name, name: folder.name, outputDir: folder.dir, files: [], thumbPath: "", thumbOrient: 1, status: "copying", progress: "0/" + validFiles.length };
         batches.unshift(batchEntry);
         renderBatchList();
 
@@ -924,6 +1026,7 @@
             if (idx >= validFiles.length) {
                 if (batchEntry.files.length > 0) {
                     try { batchEntry.thumbPath = encodeURI("file:///" + batchEntry.files[0].replace(/\\/g, "/")).replace(/#/g, "%23"); } catch (e) {}
+                    batchEntry.thumbOrient = getFileExifOrientation(batchEntry.files[0]);
                     batchEntry.status = "ready";
                 } else { batchEntry.status = "empty"; }
                 renderBatchList();
@@ -983,7 +1086,8 @@
                     : (b.status === "ready" ? '<button class="btn-batch-action">Start</button>'
                     : (b.status === "empty" ? '<button class="btn-batch-action" disabled>Empty</button>' : '<button class="btn-batch-action">Copy</button>'));
                 var statusLabel = b.status === "done" ? "Done" : (b.status === "running" ? "Applying Logo..." : (b.status === "copying" ? "Copying..." : (b.status === "empty" ? "Empty" : "Ready")));
-                var thumbHtml = b.thumbPath ? '<img src="' + b.thumbPath + '" alt="">' : '';
+                var tStyle = (b.status === "done") ? "" : getThumbTransformStyle(b.thumbOrient);
+                var thumbHtml = b.thumbPath ? ('<img src="' + b.thumbPath + '" style="' + tStyle + '" alt="">') : '';
 
                 row.innerHTML =
                     '<div class="layer-thumb batch-thumb">' + thumbHtml + '</div>' +
@@ -1032,19 +1136,71 @@
         logoImg.onload = function() {
             var idx = 0;
             function processNext() {
-                if (idx >= batch.files.length) { batch.status = "done"; saveBatchState(batch.name, "done"); renderBatchList(); return; }
+                if (idx >= batch.files.length) {
+                    batch.status = "done";
+                    batch.thumbOrient = 1;
+                    if (batch.files.length > 0) {
+                        var firstOut = path.join(batch.outputDir, path.basename(batch.files[0], path.extname(batch.files[0])) + ".jpg");
+                        if (fs.existsSync(firstOut)) {
+                            try { batch.thumbPath = encodeURI("file:///" + firstOut.replace(/\\/g, "/")).replace(/#/g, "%23") + "?t=" + new Date().getTime(); } catch (e) {}
+                        }
+                    }
+                    saveBatchState(batch.name, "done");
+                    renderBatchList();
+                    return;
+                }
                 var copiedFilePath = batch.files[idx];
-                var dataUrl;
-                try { dataUrl = fileToDataUrl(copiedFilePath); } catch (err) { idx++; processNext(); return; }
+                var fileBuf, dataUrl, exifOrient = 1, rawSize = null;
+                try {
+                    fileBuf = fs.readFileSync(copiedFilePath);
+                    var ext = path.extname(copiedFilePath).toLowerCase();
+                    var mime = (ext === ".png") ? "image/png" : (ext === ".webp" ? "image/webp" : "image/jpeg");
+                    if (mime === "image/jpeg") {
+                        exifOrient = getJpegExifOrientation(fileBuf);
+                        rawSize = getJpegRawSize(fileBuf);
+                    }
+                    dataUrl = "data:" + mime + ";base64," + fileBuf.toString("base64");
+                } catch (err) {
+                    idx++; processNext(); return;
+                }
+
                 var photoImg = new Image();
                 photoImg.onerror = function() { idx++; processNext(); };
                 photoImg.onload = function() {
                     try {
+                        var natW = photoImg.naturalWidth;
+                        var natH = photoImg.naturalHeight;
+
+                        // Determine if CEF already applied EXIF orientation to avoid double-rotating
+                        var effectiveOrient = exifOrient;
+                        if (exifOrient >= 5 && rawSize && natW === rawSize.h && natH === rawSize.w) {
+                            effectiveOrient = 1;
+                        } else if (exifOrient > 1 && browserAutoExif && !(exifOrient >= 5 && rawSize && natW === rawSize.w && natH === rawSize.h)) {
+                            effectiveOrient = 1;
+                        }
+
+                        var outW = (effectiveOrient >= 5) ? natH : natW;
+                        var outH = (effectiveOrient >= 5) ? natW : natH;
+
                         var canvas = document.createElement("canvas");
-                        canvas.width = photoImg.naturalWidth; canvas.height = photoImg.naturalHeight;
+                        canvas.width = outW;
+                        canvas.height = outH;
                         var ctx = canvas.getContext("2d");
-                        ctx.drawImage(photoImg, 0, 0, canvas.width, canvas.height);
-                        drawPresetOnContext(ctx, canvas.width, canvas.height, logoImg, logo);
+
+                        ctx.save();
+                        if (effectiveOrient === 2) ctx.transform(-1, 0, 0, 1, outW, 0);
+                        else if (effectiveOrient === 3) ctx.transform(-1, 0, 0, -1, outW, outH);
+                        else if (effectiveOrient === 4) ctx.transform(1, 0, 0, -1, 0, outH);
+                        else if (effectiveOrient === 5) ctx.transform(0, 1, 1, 0, 0, 0);
+                        else if (effectiveOrient === 6) ctx.transform(0, 1, -1, 0, outW, 0);
+                        else if (effectiveOrient === 7) ctx.transform(0, -1, -1, 0, outW, outH);
+                        else if (effectiveOrient === 8) ctx.transform(0, -1, 1, 0, 0, outH);
+
+                        ctx.drawImage(photoImg, 0, 0, natW, natH);
+                        ctx.restore();
+
+                        drawPresetOnContext(ctx, outW, outH, logoImg, logo);
+
                         var base64Jpg = canvas.toDataURL("image/jpeg", 0.96).replace(/^data:image\/jpeg;base64,/, "");
                         var outFile = path.join(batch.outputDir, path.basename(copiedFilePath, path.extname(copiedFilePath)) + ".jpg");
                         if (copiedFilePath.toLowerCase() !== outFile.toLowerCase()) { try { fs.unlinkSync(copiedFilePath); } catch (delErr) {} }
@@ -1070,7 +1226,7 @@
     // ==========================================
     // ONLINE AUTO-UPDATE (WITH ADMIN ELEVATION FALLBACK)
     // ==========================================
-    var APP_VERSION = "2.16";
+    var APP_VERSION = "2.17";
     var VERSION_JSON_URL = "https://minkhant1999dev.github.io/SmartLogoPlacer/version.json";
     var appVersionBadge = document.getElementById("appVersionBadge");
     if (appVersionBadge) appVersionBadge.textContent = "v" + APP_VERSION;
@@ -1105,7 +1261,6 @@
 
         function nextFile() {
             if (idx >= files.length) {
-                // Try direct write first
                 try {
                     for (var i = 0; i < files.length; i++) {
                         var destPath = path.join(EXT_ROOT, files[i]);
@@ -1116,7 +1271,6 @@
                     window.location.reload(true);
                     return;
                 } catch (writeErr) {
-                    // Fallback: stage in temp and copy with Admin elevation
                     var stageDir = path.join(os.tmpdir(), "slp_patch_" + new Date().getTime());
                     try {
                         for (var j = 0; j < files.length; j++) {
