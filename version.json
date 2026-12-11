@@ -1,5 +1,5 @@
 {
-  "version": "2.16",
+  "version": "2.17",
   "baseUrl": "https://minkhant1999dev.github.io/SmartLogoPlacer/SmartLogoPlacer/",
   "files": ["index.html", "style.css", "main.js", "CSXS/manifest.xml"]
 }
